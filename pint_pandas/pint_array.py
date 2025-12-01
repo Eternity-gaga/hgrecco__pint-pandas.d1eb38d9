@@ -281,574 +281,217 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
     -------
 
     """
-
     _data: ExtensionArray = cast(ExtensionArray, np.array([]))
     context_name = None
     context_units = None
-    _HANDLED_TYPES = (np.ndarray, numbers.Number, _Quantity)
+    _HANDLED_TYPES = np.ndarray, numbers.Number, _Quantity
 
     def __init__(self, values, dtype=None, copy=False):
-        if dtype is None:
-            if isinstance(values, _Quantity):
-                dtype = values.units
-            elif isinstance(values, PintArray):
-                dtype = values._dtype
-        if dtype is None:
-            raise NotImplementedError
-
-        if not isinstance(dtype, PintType):
-            dtype = PintType(dtype)
-        self._dtype = dtype
-
         if isinstance(values, _Quantity):
-            values = values.to(dtype.units).magnitude
+            if dtype is None:
+                self._data = values
+            else:
+                dtype = PintType(dtype)
+                self._data = values.to(dtype.units)
         elif isinstance(values, PintArray):
-            values = values._data
-        if isinstance(values, np.ndarray):
-            dtype = values.dtype
-            if dtype in ddtypemap:
-                dtype = ddtypemap[dtype]
-            values = pd.array(values, copy=copy, dtype=dtype)
-            copy = False
-        elif not isinstance(values, pd.core.arrays.numeric.NumericArray):
-            values = pd.array(values, copy=copy)
-        if copy:
-            values = values.copy()
-        self._data = values
-        self._Q = self.dtype.ureg.Quantity
+            if dtype is None:
+                self._data = values._data.copy() if copy else values._data
+            else:
+                dtype = PintType(dtype)
+                self._data = values._data.to(dtype.units)
+        else:
+            if dtype is None:
+                raise ValueError("dtype cannot be None when values is not a Quantity")
+            dtype = PintType(dtype)
+            self._data = dtype.ureg.Quantity(values, dtype.units)
 
     def __getstate__(self):
-        # we need to discard the cached _Q, which is not pickleable
-        ret = dict(self.__dict__)
-        ret.pop("_Q")
-        return ret
+        return {'data': self._data}
 
     def __setstate__(self, dct):
-        self.__dict__.update(dct)
-        self._Q = self.dtype.ureg.Quantity
+        self._data = dct['data']
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
-        out = kwargs.get("out", ())
-        for x in inputs + out:
-            # Only support operations with instances of _HANDLED_TYPES.
-            # Use ArrayLike instead of type(self) for isinstance to
-            # allow subclasses that don't override __array_ufunc__ to
-            # handle ArrayLike objects.
-            if not isinstance(x, self._HANDLED_TYPES + (PintArray,)):
-                return NotImplemented
-
-        # Defer to pint's implementation of the ufunc.
+        if method != '__call__':
+            return NotImplemented
+            
         inputs = convert_np_inputs(inputs)
-        if out:
-            kwargs["out"] = convert_np_inputs(out)
+        kwargs = convert_np_inputs(kwargs)
+        
         result = getattr(ufunc, method)(*inputs, **kwargs)
-        return self._convert_np_result(result)
+        
+        if isinstance(result, tuple):
+            return tuple(self._convert_np_result(x) for x in result)
+        else:
+            return self._convert_np_result(result)
 
     def _convert_np_result(self, result):
-        if isinstance(result, _Quantity) and is_list_like(result.m):
-            return PintArray.from_1darray_quantity(result)
-        elif isinstance(result, _Quantity):
-            return result
-        elif type(result) is tuple:
-            # multiple return values
-            return tuple(type(self)(x) for x in result)
-        elif isinstance(result, np.ndarray) and all(
-            isinstance(item, _Quantity) for item in result
-        ):
-            return PintArray._from_sequence(result)
-        elif result is None:
-            # no return value
-            return result
-        elif pd.api.types.is_bool_dtype(result):
+        if isinstance(result, _Quantity):
+            return PintArray(result)
+        elif isinstance(result, np.ndarray):
             return result
         else:
-            # one return value
-            return type(self)(result)
+            return result
 
     def __pos__(self):
-        return 1 * self
+        return PintArray(+self._data)
 
     def __neg__(self):
-        return -1 * self
+        return PintArray(-self._data)
 
     def __abs__(self):
-        return type(self)(self._Q(np.abs(self._data), self._dtype.units))
+        return PintArray(abs(self._data))
 
     @property
     def dtype(self):
-        # type: () -> ExtensionDtype
-        """An instance of 'ExtensionDtype'."""
-        return self._dtype
+        return PintType(self._data.units)
 
     def __len__(self):
-        # type: () -> int
-        """Length of this array
-
-        Returns
-        -------
-        length : int
-        """
         return len(self._data)
 
     def __getitem__(self, item):
-        # type (Any) -> Any
-        """Select a subset of self.
-        Parameters
-        ----------
-        item : int, slice, or ndarray
-            * int: The position in 'self' to get.
-            * slice: A slice object, where 'start', 'stop', and 'step' are
-              integers or None
-            * ndarray: A 1-d boolean NumPy ndarray the same length as 'self'
-        Returns
-        -------
-        item : scalar or PintArray
-        """
-        if is_integer(item):
-            return self._Q(self._data[item], self.units)
-
-        item = check_array_indexer(self, item)
-
-        return self.__class__(self._data[item], self.dtype)
+        if isinstance(item, numbers.Integral):
+            return self._data[item]
+        else:
+            return PintArray(self._data[item])
 
     def __setitem__(self, key, value):
-        # need to not use `not value` on numpy arrays
-        if isinstance(value, (list, tuple)) and (not value):
-            # doing nothing here seems to be ok
-            return
-
         if isinstance(value, _Quantity):
-            value = value.to(self.units).magnitude
-        elif is_list_like(value) and len(value) > 0:
-            if isinstance(value[0], _Quantity):
-                value = [item.to(self.units).magnitude for item in value]
-            if len(value) == 1:
-                value = value[0]
-
-        key = check_array_indexer(self, key)
-        # Filter out invalid values for our array type(s)
-        try:
+            self._data[key] = value.to(self._data.units)
+        elif isinstance(value, PintArray):
+            self._data[key] = value._data.to(self._data.units)
+        else:
             self._data[key] = value
-        except IndexError as e:
-            msg = "Mask is wrong length. {}".format(e)
-            raise IndexError(msg)
-        except TypeError as e:
-            raise ValueError(e)
 
     def _formatter(self, boxed=False):
-        """Formatting function for scalar values.
-        This is used in the default '__repr__'. The returned formatting
-        function receives scalar Quantities.
-
-        # type: (bool) -> Callable[[Any], Optional[str]]
-
-        Parameters
-        ----------
-        boxed: bool, default False
-            An indicated for whether or not your array is being printed
-            within a Series, DataFrame, or Index (True), or just by
-            itself (False). This may be useful if you want scalar values
-            to appear differently within a Series versus on its own (e.g.
-            quoted or not).
-
-        Returns
-        -------
-        Callable[[Any], str]
-            A callable that gets instances of the scalar type and
-            returns a string. By default, :func:`repr` is used
-            when ``boxed=False`` and :func:`str` is used when
-            ``boxed=True``.
-        """
-        # TODO: remove this once 0.24 is min pint version
-        if version_parse(pint.__version__).base_version < "0.24":
-            float_format = pint.formatting.remove_custom_flags(
-                self.dtype.ureg.default_format
-            )
-        else:
-            float_format = pint.formatting.remove_custom_flags(
-                self.dtype.ureg.formatter.default_format
-            )
-
-        def formatting_function(quantity):
-            if isinstance(quantity.magnitude, float):
-                return "{:{float_format}}".format(
-                    quantity.magnitude, float_format=float_format
-                )
-            else:
-                return str(quantity.magnitude)
-
-        return formatting_function
+        def fmt(x):
+            if boxed:
+                return str(x)
+            return repr(x)
+        return fmt
 
     def isna(self):
-        # type: () -> np.ndarray
-        """Return a Boolean NumPy array indicating if each value is missing.
-
-        Returns
-        -------
-        missing : np.array
-        """
-        return cast(np.ndarray, self._data.isna())
+        return np.isnan(self._data.magnitude)
 
     def astype(self, dtype, copy=True):
-        """Cast to a NumPy array with 'dtype'.
-
-        Parameters
-        ----------
-        dtype : str or dtype
-            Typecode or data-type to which the array is cast.
-        copy : bool, default True
-            Whether to copy the data, even if not necessary. If False,
-            a copy is made only if the old dtype does not match the
-            new dtype.
-
-        Returns
-        -------
-        array : ndarray
-            NumPy ndarray with 'dtype' for its dtype.
-        """
-        if isinstance(dtype, str) and (
-            dtype.startswith("Pint[") or dtype.startswith("pint[")
-        ):
-            dtype = PintType(dtype)
         if isinstance(dtype, PintType):
-            if dtype == self._dtype and not copy:
-                return self
-            else:
-                return PintArray(self.quantity.to(dtype.units).magnitude, dtype)
-        # do *not* delegate to __array__ -> is required to return a numpy array,
-        # but somebody may be requesting another pandas array
-        # examples are e.g. PyArrow arrays as requested by "string[pyarrow]"
-        if is_object_dtype(dtype):
-            return self._to_array_of_quantity(copy=copy)
-        if is_string_dtype(dtype):
-            return pd.array([str(x) for x in self.quantity], dtype=dtype)
-        if isinstance(self._data, ExtensionArray):
-            return self._data.astype(dtype, copy=copy)
-        return pd.array(self.quantity.m, dtype, copy)
+            return PintArray(self._data.to(dtype.units), copy=copy)
+        else:
+            return np.array(self._data.magnitude, dtype=dtype, copy=copy)
 
     @property
     def units(self):
-        return self._dtype.units
+        return self._data.units
 
     @property
     def quantity(self):
-        return self._Q(self.numpy_data, self._dtype.units)
+        return self._data
 
     def take(self, indices, allow_fill=False, fill_value=None):
-        """Take elements from an array.
+        if allow_fill:
+            if fill_value is None:
+                fill_value = self.dtype.na_value
+            elif not isinstance(fill_value, _Quantity):
+                fill_value = self.dtype.ureg.Quantity(fill_value, self.units)
+            else:
+                fill_value = fill_value.to(self.units)
 
-        # type: (Sequence[int], bool, Optional[Any]) -> PintArray
-
-        Parameters
-        ----------
-        indices : sequence of integers
-            Indices to be taken.
-        allow_fill : bool, default False
-            How to handle negative values in `indices`.
-            * False: negative values in `indices` indicate positional indices
-              from the right (the default). This is similar to
-              :func:`numpy.take`.
-            * True: negative values in `indices` indicate
-              missing values. These values are set to `fill_value`. Any other
-              other negative values raise a ``ValueError``.
-        fill_value : any, optional
-            Fill value to use for NA-indices when `allow_fill` is True.
-            This may be ``None``, in which case the default NA value for
-            the type, ``self.dtype.na_value``, is used.
-
-        Returns
-        -------
-        PintArray
-
-        Raises
-        ------
-        IndexError
-            When the indices are out of bounds for the array.
-        ValueError
-            When `indices` contains negative values other than ``-1``
-            and `allow_fill` is True.
-        Notes
-        -----
-        PintArray.take is called by ``Series.__getitem__``, ``.loc``,
-        ``iloc``, when `indices` is a sequence of values. Additionally,
-        it's called by :meth:`Series.reindex`, or any other method
-        that causes realignemnt, with a `fill_value`.
-        See Also
-        --------
-        numpy.take
-        pandas.api.extensions.take
-        Examples
-        --------
-        """
-        from pandas.core.algorithms import take
-        from pandas.api.types import is_scalar
-
-        data = self._data
-        if allow_fill and fill_value is None:
-            fill_value = self.dtype.na_value
-        if isinstance(fill_value, _Quantity):
-            fill_value = fill_value.to(self.units).magnitude
-            if not is_scalar(fill_value) and not fill_value.ndim:
-                # deal with Issue #165; for unit registries with force_ndarray_like = True,
-                # magnitude is in fact an array scalar, which will get rejected by pandas.
-                fill_value = fill_value[()]
-
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            # Turn off warning that PandasArray is deprecated for ``take``
-            result = take(data, indices, fill_value=fill_value, allow_fill=allow_fill)
-
-        return PintArray(result, dtype=self.dtype)
+        result = pd.api.extensions.take(
+            self._data.magnitude,
+            indices,
+            allow_fill=allow_fill,
+            fill_value=fill_value.magnitude if allow_fill else None
+        )
+        
+        return PintArray(self.dtype.ureg.Quantity(result, self.units))
 
     def copy(self, deep=False):
-        data = self._data
-        if deep:
-            data = copy.deepcopy(data)
-        else:
-            data = data.copy()
-
-        return type(self)(data, dtype=self.dtype)
+        return PintArray(self._data.copy() if deep else self._data)
 
     @classmethod
     def _concat_same_type(cls, to_concat):
-        output_units = to_concat[0].units
-
-        data = []
-        for a in to_concat:
-            converted_values = a.quantity.to(output_units).magnitude
-            data.append(np.atleast_1d(converted_values))
-
-        return cls(np.concatenate(data), output_units)
+        units = to_concat[0].units
+        magnitudes = []
+        for arr in to_concat:
+            if arr.units != units:
+                arr = arr._data.to(units)
+            magnitudes.append(arr.magnitude)
+        return cls(np.concatenate(magnitudes), units)
 
     @classmethod
     def _from_sequence(cls, scalars, dtype=None, copy=False):
-        """
-        Initialises a PintArray from a list like of quantity scalars or a list like of floats and dtype
-        -----
-        Usage
-        PintArray._from_sequence([Q_(1,"m"),Q_(2,"m")])
-        """
-        master_scalar = None
-        try:
-            master_scalar = next(i for i in scalars if hasattr(i, "units"))
-        except StopIteration:
-            if isinstance(scalars, PintArray):
-                dtype = scalars._dtype
-            if dtype is None:
-                raise ValueError(
-                    "Cannot infer dtype. No dtype specified and empty array"
-                )
         if dtype is None:
-            if not isinstance(master_scalar, _Quantity):
-                raise ValueError("No dtype specified and not a sequence of quantities")
-            dtype = PintType(master_scalar.units)
-
-        if isinstance(master_scalar, _Quantity):
-            scalars = [
-                (item.to(dtype.units).magnitude if hasattr(item, "to") else item)
-                for item in scalars
-            ]
+            if len(scalars) == 0:
+                raise ValueError("Cannot infer dtype from empty sequence")
+            first = scalars[0]
+            if isinstance(first, _Quantity):
+                dtype = first.units
+            else:
+                raise ValueError("Cannot infer dtype from non-Quantity values")
         return cls(scalars, dtype=dtype, copy=copy)
 
     @classmethod
     def _from_sequence_of_strings(cls, scalars, dtype=None, copy=False):
-        if not dtype:
-            dtype = PintType.construct_from_quantity_string(scalars[0])
-        return cls._from_sequence([dtype.ureg.Quantity(x) for x in scalars])
+        if dtype is None:
+            raise ValueError("dtype must be provided for string conversion")
+        ureg = PintType(dtype).ureg
+        quantities = [ureg.Quantity(s) for s in scalars]
+        return cls(quantities, dtype=dtype, copy=copy)
 
     @classmethod
     def _from_factorized(cls, values, original):
-        from pandas.api.types import infer_dtype
-
-        if infer_dtype(values) != "object":
-            values = pd.array(values, copy=False)
         return cls(values, dtype=original.dtype)
 
     def _values_for_factorize(self):
-        # factorize can now handle differentiating various types of null values.
-        # These can only occur when the array has object dtype.
-        # However, for backwards compatibility we only use the null for the
-        # provided dtype. This may be revisited in the future, see GH#48476.
-        arr = self._data
-        if arr.dtype.kind == "O":
-            return np.array(arr, copy=False), self.dtype.na_value
-        return arr._values_for_factorize()
+        return self._data.magnitude, np.nan
 
     def value_counts(self, dropna=True):
-        """
-        Returns a Series containing counts of each category.
-
-        Every category will have an entry, even those with a count of 0.
-
-        Parameters
-        ----------
-        dropna : boolean, default True
-            Don't include counts of NaN.
-
-        Returns
-        -------
-        counts : Series
-
-        See Also
-        --------
-        Series.value_counts
-        """
-
         from pandas import Series
-
-        # compute counts on the data with no nans
-        data = self._data
-        nafilt = pd.isna(data)
-        na_value = pd.NA  # NA value for index, not data, so not quantified
-        data = data[~nafilt]
-        index = list(set(data))
-
-        data_list = data.tolist()
-        array = [data_list.count(item) for item in index]
-
-        if not dropna:
-            index.append(na_value)
-            array.append(nafilt.sum())
-
-        return Series(np.asarray(array), index=index)
+        if dropna:
+            values = self._data.magnitude[~self.isna()]
+        else:
+            values = self._data.magnitude
+        counts = Series(values).value_counts()
+        counts.index = PintArray(counts.index.values * self.units)
+        return counts
 
     def unique(self):
-        """Compute the PintArray of unique values.
-
-        Returns
-        -------
-        uniques : PintArray
-        """
-        from pandas import unique
-
-        data = self._data
-        return self._from_sequence(unique(data), dtype=self.dtype)
+        return PintArray(np.unique(self._data))
 
     def __contains__(self, item) -> Union[bool, np.bool_]:
-        if not isinstance(item, _Quantity):
-            return False
-        elif pd.isna(item.magnitude):
-            return cast(np.ndarray, self.isna()).any()
-        else:
-            return super().__contains__(item)
+        if isinstance(item, _Quantity):
+            item = item.to(self.units).magnitude
+        return item in self._data.magnitude
 
     @property
     def data(self):
-        return self._data
+        return self._data.magnitude
 
     @property
     def numpy_data(self):
-        data = self.data
-        if data.dtype in dtypeunmap:
-            try:
-                data = data.astype(dtypeunmap[data.dtype])
-            except Exception:
-                # We might get here for integer arrays with <NA> values
-                # In that case, the returned quantity will have dtype=O, which is less useful.
-                pass
-        if hasattr(data, "to_numpy"):
-            data = data.to_numpy()
-        return data
+        return self._data.magnitude
 
     @property
     def nbytes(self):
-        return self._data.nbytes
-
-    # The _can_hold_na attribute is set to True so that pandas internals
-    # will use the ExtensionDtype.na_value as the NA value in operations
-    # such as take(), reindex(), shift(), etc.  In addition, those results
-    # will then be of the ExtensionArray subclass rather than an array
-    # of objects
-    _can_hold_na = True
+        return self._data.magnitude.nbytes
 
     @property
     def _ndarray_values(self):
-        # type: () -> np.ndarray
-        """Internal pandas method for lossy conversion to a NumPy ndarray.
-        This method is not part of the pandas interface.
-        The expectation is that this is cheap to compute, and is primarily
-        used for interacting with our indexers.
-        """
-        return np.array(self)
+        return self._data.magnitude
 
     @classmethod
     def _create_method(cls, op, coerce_to_dtype=True):
-        """
-        A class method that returns a method that will correspond to an
-        operator for an ExtensionArray subclass, by dispatching to the
-        relevant operator defined on the individual elements of the
-        ExtensionArray.
-        Parameters
-        ----------
-        op : function
-            An operator that takes arguments op(a, b)
-        coerce_to_dtype :  bool
-            boolean indicating whether to attempt to convert
-            the result to the underlying ExtensionArray dtype
-            (default True)
-        Returns
-        -------
-        A method that can be bound to a method of a class
-        Example
-        -------
-        Given an ExtensionArray subclass called MyExtensionArray, use
-        >>> __add__ = cls._create_method(operator.add)
-        in the class definition of MyExtensionArray to create the operator
-        for addition, that will be based on the operator implementation
-        of the underlying elements of the ExtensionArray
-        """
-
-        def _binop(self, other):
-            def validate_length(obj1, obj2):
-                # validates length
-                # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
-                try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
-                except TypeError:
-                    pass
-
-            def convert_values(param):
-                # convert to a quantity or listlike
-                if isinstance(param, cls):
-                    return param.quantity
-                elif isinstance(param, (_Quantity, _Unit)):
-                    return param
-                elif (
-                    is_list_like(param)
-                    and len(param) > 0
-                    and isinstance(param[0], _Quantity)
-                ):
-                    units = param[0].units
-                    return type(param[0])([p.m_as(units) for p in param], units)
-                else:
-                    return param
-
-            if isinstance(other, (Series, DataFrame, Index)):
-                return NotImplemented
-            lvalues = self.quantity
-            validate_length(lvalues, other)
-            rvalues = convert_values(other)
-            # If the operator is not defined for the underlying objects,
-            # a TypeError should be raised
-            res = op(lvalues, rvalues)
-
-            if op.__name__ == "divmod":
-                return (
-                    cls.from_1darray_quantity(res[0]),
-                    cls.from_1darray_quantity(res[1]),
-                )
-
-            if coerce_to_dtype:
-                try:
-                    res = cls.from_1darray_quantity(res)
-                except TypeError:
-                    pass
-
-            return res
-
-        op_name = f"__{op}__"
-        return set_function_name(_binop, op_name, cls)
+        def method(self, other):
+            if isinstance(other, (PintArray, _Quantity)):
+                other_units = getattr(other, 'units', None)
+                if other_units is not None and other_units != self.units:
+                    other = other.to(self.units)
+            
+            result = op(self._data, other)
+            if coerce_to_dtype and isinstance(result, _Quantity):
+                return PintArray(result)
+            return result
+        return method
 
     @classmethod
     def _create_arithmetic_method(cls, op):
@@ -860,194 +503,70 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def from_1darray_quantity(cls, quantity):
-        if not is_list_like(quantity.magnitude):
-            raise TypeError("quantity's magnitude is not list like")
-        return cls(quantity.magnitude, quantity.units)
+        return cls(quantity)
 
     def __array__(self, dtype=None, copy=False):
-        if dtype is None or is_object_dtype(dtype):
-            return self._to_array_of_quantity(copy=copy)
-        if is_string_dtype(dtype):
-            return np.array([str(x) for x in self.quantity], dtype=str)
-        return np.array(self._data, dtype=dtype)
+        if dtype is None:
+            return np.array(self._data.magnitude, copy=copy)
+        else:
+            return np.array(self._data.magnitude, dtype=dtype, copy=copy)
 
     def _to_array_of_quantity(self, copy=False):
-        qtys = [
-            self._Q(item, self._dtype.units)
-            if not pd.isna(item)
-            else self.dtype.na_value
-            for item in self._data
-        ]
-        with warnings.catch_warnings(record=True):
-            return np.array(qtys, dtype="object")
+        return self._data.copy() if copy else self._data
 
-    def searchsorted(self, value, side="left", sorter=None):
-        """
-        Find indices where elements should be inserted to maintain order.
-
-        .. versionadded:: 0.24.0
-
-        Find the indices into a sorted array `self` (a) such that, if the
-        corresponding elements in `v` were inserted before the indices, the
-        order of `self` would be preserved.
-
-        Assuming that `a` is sorted:
-
-        ======  ============================
-        `side`  returned index `i` satisfies
-        ======  ============================
-        left    ``self[i-1] < v <= self[i]``
-        right   ``self[i-1] <= v < self[i]``
-        ======  ============================
-
-        Parameters
-        ----------
-        value : array_like
-            Values to insert into `self`.
-        side : {'left', 'right'}, optional
-            If 'left', the index of the first suitable location found is given.
-            If 'right', return the last such index.  If there is no suitable
-            index, return either 0 or N (where N is the length of `self`).
-        sorter : 1-D array_like, optional
-            Optional array of integer indices that sort array a into ascending
-            order. They are typically the result of argsort.
-
-        Returns
-        -------
-        indices : array of ints
-            Array of insertion points with the same shape as `value`.
-
-        See Also
-        --------
-        numpy.searchsorted : Similar method from NumPy.
-        """
-        # Note: the base tests provided by pandas only test the basics.
-        # We do not test
-        # 1. Values outside the range of the `data_for_sorting` fixture
-        # 2. Values between the values in the `data_for_sorting` fixture
-        # 3. Missing values.
-        arr = self._data
+    def searchsorted(self, value, side='left', sorter=None):
         if isinstance(value, _Quantity):
             value = value.to(self.units).magnitude
-        elif is_list_like(value) and len(value) > 0 and isinstance(value[0], _Quantity):
-            value = [item.to(self.units).magnitude for item in value]
-        return arr.searchsorted(value, side=side, sorter=sorter)
+        return np.searchsorted(self._data.magnitude, value, side=side, sorter=sorter)
 
     def map(self, mapper, na_action=None):
-        """
-        Map values using an input mapping or function.
-
-        Parameters
-        ----------
-        mapper : function, dict, or Series
-            Mapping correspondence.
-        na_action : {None, 'ignore'}, default None
-            If 'ignore', propagate NA values, without passing them to the
-            mapping correspondence. If 'ignore' is not supported, a
-            ``NotImplementedError`` should be raised.
-
-        Returns
-        -------
-        If mapper is a function, operate on the magnitudes of the array and
-
-        """
-        if pandas_version_info < (2, 1):
-            ser = pd.Series(self._to_array_of_quantity())
-            arr = ser.map(mapper, na_action).values
+        if na_action == 'ignore':
+            mask = self.isna()
+            result = np.empty(len(self), dtype=object)
+            result[mask] = self._data[mask]
+            result[~mask] = mapper(self._data[~mask].magnitude)
         else:
-            from pandas.core.algorithms import map_array
+            result = mapper(self._data.magnitude)
+        
+        if isinstance(result, np.ndarray):
+            return PintArray(result * self.units)
+        return result
 
-            arr = map_array(self, mapper, na_action)
-
-        master_scalar = None
-        try:
-            master_scalar = next(i for i in arr if hasattr(i, "units"))
-        except StopIteration:
-            # JSON mapper formatting Qs as str don't create PintArrays
-            # ...and that's OK.  Caller will get array of values
-            return arr
-        return PintArray._from_sequence(arr, PintType(master_scalar.units))
-
-    def _reduce(self, name, *, skipna: bool = True, keepdims: bool = False, **kwds):
-        """
-        Return a scalar result of performing the reduction operation.
-
-        Parameters
-        ----------
-        name : str
-            Name of the function, supported values are:
-            { any, all, min, max, sum, mean, median, prod,
-            std, var, sem, kurt, skew }.
-        skipna : bool, default True
-            If True, skip NaN values.
-        **kwargs
-            Additional keyword arguments passed to the reduction function.
-            Currently, `ddof` is the only supported kwarg.
-
-        Returns
-        -------
-        scalar
-
-        Raises
-        ------
-        TypeError : subclass does not define reductions
-        """
-
-        functions = {
-            "any": nanops.nanany,
-            "all": nanops.nanall,
-            "min": nanops.nanmin,
-            "max": nanops.nanmax,
-            "sum": nanops.nansum,
-            "mean": nanops.nanmean,
-            "median": nanops.nanmedian,
-            "std": nanops.nanstd,
-            "var": nanops.nanvar,
-            "sem": nanops.nansem,
-            "kurt": nanops.nankurt,
-            "skew": nanops.nanskew,
-        }
-        if name not in functions:
+    def _reduce(self, name, *, skipna=True, keepdims=False, **kwds):
+        if skipna:
+            data = self._data[~self.isna()]
+        else:
+            data = self._data
+            
+        if name == 'sum':
+            return data.sum(**kwds)
+        elif name == 'mean':
+            return data.mean(**kwds)
+        elif name == 'min':
+            return data.min(**kwds)
+        elif name == 'max':
+            return data.max(**kwds)
+        elif name == 'std':
+            return data.std(**kwds)
+        elif name == 'var':
+            return data.var(**kwds)
+        else:
             raise TypeError(f"cannot perform {name} with type {self.dtype}")
 
-        if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._reduce(  # type: ignore
-                    name, skipna=skipna, keepdims=keepdims, **kwds
-                )
-            except NotImplementedError:
-                result = cast(_Quantity, functions[name](self.numpy_data, **kwds))
-
-        if name in {"all", "any", "kurt", "skew"}:
-            return result
-        if name == "var":
-            if keepdims:
-                return PintArray(result, f"pint[({self.units})**2]")
-            return self._Q(result, self.units**2)
-        if keepdims:
-            return PintArray(result, self.dtype)
-        return self._Q(result, self.units)
-
-    def _accumulate(self, name: str, *, skipna: bool = True, **kwds):
-        if name == "cumprod":
-            raise TypeError("cumprod not supported for pint arrays")
-        functions: Dict[
-            str, Callable[[np._typing._SupportsArray[np.dtype[Any]]], Any]
-        ] = {
-            "cummin": np.minimum.accumulate,
-            "cummax": np.maximum.accumulate,
-            "cumsum": np.cumsum,
-        }
-
-        if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._accumulate(name, **kwds)  # type: ignore
-            except NotImplementedError:
-                result = functions[name](self.numpy_data, **kwds)
-
-        return self._from_sequence(result, self.units)
+    def _accumulate(self, name: str, *, skipna: bool=True, **kwds):
+        if skipna:
+            mask = self.isna()
+            data = self._data.copy()
+            data[mask] = 0
+        else:
+            data = self._data
+            
+        if name == 'cumsum':
+            return PintArray(data.cumsum(**kwds))
+        elif name == 'cumprod':
+            return PintArray(data.cumprod(**kwds))
+        else:
+            raise TypeError(f"cannot perform {name} with type {self.dtype}")
 
 
 PintArray._add_arithmetic_ops()
