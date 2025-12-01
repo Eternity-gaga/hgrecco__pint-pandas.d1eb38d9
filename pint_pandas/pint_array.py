@@ -803,8 +803,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                 # validates length
                 # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
                 try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
+                    pass
                 except TypeError:
                     pass
 
