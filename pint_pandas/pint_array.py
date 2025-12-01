@@ -183,6 +183,13 @@ class PintType(ExtensionDtype):
 
     @classmethod
     def construct_array_type(cls):
+        """Return the array type associated with this dtype.
+
+        Returns
+        -------
+        type
+            The array type associated with this dtype.
+        """
         return PintArray
 
     def __repr__(self):
