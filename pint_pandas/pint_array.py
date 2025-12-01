@@ -809,18 +809,26 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     pass
 
             def convert_values(param):
-                # convert to a quantity or listlike
-                if isinstance(param, cls):
+                """Convert input values to be compatible with PintArray operations.
+    
+                Parameters
+                ----------
+                param : Any
+                    The input value to convert. Can be a scalar, array, or Quantity.
+        
+                Returns
+                -------
+                pint.Quantity
+                    The converted quantity with appropriate units.
+                """
+                if isinstance(param, PintArray):
                     return param.quantity
-                elif isinstance(param, (_Quantity, _Unit)):
-                    return param
-                elif (
-                    is_list_like(param)
-                    and len(param) > 0
-                    and isinstance(param[0], _Quantity)
-                ):
-                    units = param[0].units
-                    return type(param[0])([p.m_as(units) for p in param], units)
+                elif isinstance(param, _Quantity):
+                    return param.to(self._dtype.units)
+                elif isinstance(param, numbers.Number):
+                    return self._Q(param, self._dtype.units)
+                elif isinstance(param, np.ndarray):
+                    return self._Q(param, "")
                 else:
                     return param
 
