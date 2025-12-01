@@ -225,9 +225,9 @@ class PintType(ExtensionDtype):
             isinstance(dtype, PintType) or pd.api.types.is_numeric_dtype(dtype)
             for dtype in dtypes
         ):
-            return PintType
-        else:
             return None
+        else:
+            return PintType
 
 
 _NumpyEADtype = (
