@@ -992,21 +992,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         ------
         TypeError : subclass does not define reductions
         """
-
-        functions = {
-            "any": nanops.nanany,
-            "all": nanops.nanall,
-            "min": nanops.nanmin,
-            "max": nanops.nanmax,
-            "sum": nanops.nansum,
-            "mean": nanops.nanmean,
-            "median": nanops.nanmedian,
-            "std": nanops.nanstd,
-            "var": nanops.nanvar,
-            "sem": nanops.nansem,
-            "kurt": nanops.nankurt,
-            "skew": nanops.nanskew,
-        }
         if name not in functions:
             raise TypeError(f"cannot perform {name} with type {self.dtype}")
 
@@ -1017,7 +1002,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     name, skipna=skipna, keepdims=keepdims, **kwds
                 )
             except NotImplementedError:
-                result = cast(_Quantity, functions[name](self.numpy_data, **kwds))
+                pass
 
         if name in {"all", "any", "kurt", "skew"}:
             return result
