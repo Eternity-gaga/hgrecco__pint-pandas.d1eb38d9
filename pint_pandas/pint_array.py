@@ -1170,11 +1170,26 @@ class PintSeriesAccessor(object):
 
     @staticmethod
     def _validate(obj):
-        if not is_pint_type(obj):
-            raise AttributeError(
-                "Cannot use 'pint' accessor on objects of "
-                "dtype '{}'.".format(obj.dtype)
-            )
+        """Validate that the pandas object is suitable for pint operations.
+    
+        Parameters
+        ----------
+        obj : pandas.Series
+            The series to validate
+    
+        Raises
+        ------
+        AttributeError
+            If the object is not a pandas Series with pint-compatible dtype
+        """
+        if not isinstance(obj, Series):
+            raise AttributeError("Cannot use 'pint' accessor on objects of "
+                               f"type '{type(obj).__name__}'")
+    
+        if not (isinstance(obj.dtype, PintType) or 
+                PintSeriesAccessor._is_object_dtype_and_quantity(obj)):
+            raise AttributeError("Cannot use 'pint' accessor with "
+                               f"Series of dtype '{obj.dtype}'")
 
     @staticmethod
     def _is_object_dtype_and_quantity(obj):
