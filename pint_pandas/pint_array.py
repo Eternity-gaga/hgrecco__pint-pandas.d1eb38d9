@@ -1158,36 +1158,74 @@ class PintDataFrameAccessor(object):
 
 @register_series_accessor("pint")
 class PintSeriesAccessor(object):
+
     def __init__(self, pandas_obj):
-        if self._is_object_dtype_and_quantity(pandas_obj):
-            self.pandas_obj = pandas_obj
-        else:
-            self._validate(pandas_obj)
-            self.pandas_obj = pandas_obj
-            self.quantity = pandas_obj.values.quantity
-            self._index = pandas_obj.index
-            self._name = pandas_obj.name
+        """Initialize the accessor with the pandas Series object.
+        
+        Parameters
+        ----------
+        pandas_obj : Series
+            The pandas Series to be accessed.
+        """
+        self._validate(pandas_obj)
+        self._obj = pandas_obj
 
     @staticmethod
     def _validate(obj):
-        if not is_pint_type(obj):
-            raise AttributeError(
-                "Cannot use 'pint' accessor on objects of "
-                "dtype '{}'.".format(obj.dtype)
-            )
+        """Validate that the object can be used with the pint accessor.
+        
+        Parameters
+        ----------
+        obj : object
+            The object to validate.
+            
+        Raises
+        ------
+        AttributeError
+            If the object is not a pandas Series.
+        """
+        if not isinstance(obj, Series):
+            raise AttributeError("Cannot use 'pint' accessor on objects of "
+                              f"type '{type(obj).__name__}'.")
 
     @staticmethod
     def _is_object_dtype_and_quantity(obj):
-        return obj.dtype == "object" and all(
-            [(isinstance(item, _Quantity) or pd.isna(item)) for item in obj.values]
-        )
+        """Check if the Series has object dtype and contains pint quantities.
+        
+        Parameters
+        ----------
+        obj : Series
+            The Series to check.
+            
+        Returns
+        -------
+        bool
+            True if the Series has object dtype and contains quantities.
+        """
+        if not is_object_dtype(obj.dtype):
+            return False
+        try:
+            first = next(x for x in obj if not pd.isna(x))
+            return isinstance(first, _Quantity)
+        except StopIteration:
+            return False
 
     def convert_object_dtype(self):
-        return pd.Series(
-            data=PintArray._from_sequence(self.pandas_obj.values),
-            index=self.pandas_obj.index,
-            name=self.pandas_obj.name,
-        )
+        """Convert object dtype Series containing quantities to PintArray.
+        
+        Returns
+        -------
+        Series
+            A new Series with dtype converted to PintArray if possible.
+        """
+        if not self._is_object_dtype_and_quantity(self._obj):
+            return self._obj
+        
+        first = next(x for x in self._obj if not pd.isna(x))
+        units = first.units
+        magnitudes = [x.magnitude if not pd.isna(x) else np.nan for x in self._obj]
+        return Series(PintArray(magnitudes, units), index=self._obj.index, 
+                     name=self._obj.name)
 
 
 class Delegated:
