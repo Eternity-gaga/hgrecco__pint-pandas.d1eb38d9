@@ -1281,11 +1281,18 @@ for attr in [
 
 
 def is_pint_type(obj):
-    t = getattr(obj, "dtype", obj)
-    try:
-        return isinstance(t, PintType) or issubclass(t, PintType)
-    except Exception:
-        return False
+    """Check if the object is a PintType or has a PintType dtype.
+    
+    Returns
+    -------
+    bool
+        True if obj is a PintType, has PintType dtype, or is a PintArray.
+    """
+    if isinstance(obj, PintType):
+        return True
+    elif hasattr(obj, 'dtype'):
+        return isinstance(obj.dtype, PintType)
+    return False
 
 
 try:
