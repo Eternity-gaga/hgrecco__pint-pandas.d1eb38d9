@@ -115,16 +115,15 @@ class PintType(ExtensionDtype):
             raise TypeError(
                 f"'construct_from_string' expects a string, got {type(string)}"
             )
-        if isinstance(string, str) and (
-            string.startswith("pint[") or string.startswith("Pint[")
-        ):
-            # do not parse string like U as pint[U]
-            # avoid tuple to be regarded as unit
-            try:
-                return cls(units=string)
-            except ValueError:
-                pass
-        raise TypeError(f"Cannot construct a 'PintType' from '{string}'")
+
+        try:
+            units = cls._parse_dtype_strict(string)
+            if units is not None:
+                return cls(units=units)
+        except ValueError:
+            pass
+
+        raise TypeError(f"Cannot construct 'PintType' from '{string}'")
 
     @classmethod
     def construct_from_quantity_string(cls, string):
