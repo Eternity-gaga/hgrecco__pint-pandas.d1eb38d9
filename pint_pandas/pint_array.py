@@ -628,26 +628,23 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         Usage
         PintArray._from_sequence([Q_(1,"m"),Q_(2,"m")])
         """
-        master_scalar = None
-        try:
-            master_scalar = next(i for i in scalars if hasattr(i, "units"))
-        except StopIteration:
-            if isinstance(scalars, PintArray):
-                dtype = scalars._dtype
-            if dtype is None:
-                raise ValueError(
-                    "Cannot infer dtype. No dtype specified and empty array"
-                )
-        if dtype is None:
-            if not isinstance(master_scalar, _Quantity):
-                raise ValueError("No dtype specified and not a sequence of quantities")
-            dtype = PintType(master_scalar.units)
+        if len(scalars) == 0:
+            return cls([], dtype=dtype or PintType(None), copy=copy)
 
-        if isinstance(master_scalar, _Quantity):
-            scalars = [
-                (item.to(dtype.units).magnitude if hasattr(item, "to") else item)
-                for item in scalars
-            ]
+        first = scalars[0]
+    
+        # Case 1: Input is already quantities
+        if isinstance(first, _Quantity):
+            if dtype is None:
+                dtype = first.units
+            # Convert all quantities to same units
+            magnitudes = [q.to(dtype).magnitude if isinstance(q, _Quantity) else q for q in scalars]
+            return cls(magnitudes, dtype=dtype, copy=copy)
+    
+        # Case 2: Input is regular numbers, use provided dtype
+        if dtype is None:
+            dtype = PintType(None)  # dimensionless units
+    
         return cls(scalars, dtype=dtype, copy=copy)
 
     @classmethod
