@@ -1125,21 +1125,26 @@ class PintDataFrameAccessor(object):
         return df_new
 
     def to_base_units(self):
-        obj = self._obj
+        """Convert all quantities in the DataFrame to their base units.
+    
+        Returns
+        -------
+        DataFrame
+            A new DataFrame with all quantities converted to their base units.
+            Non-quantity columns remain unchanged.
+        """
         df = self._obj
-        index = object.__getattribute__(obj, "index")
-        # name = object.__getattribute__(obj, '_name')
-        return DataFrame(
-            {
-                col: (
-                    df[col].pint.to_base_units()
-                    if isinstance(df[col].dtype, PintType)
-                    else df[col]
-                )
-                for col in df.columns
-            },
-            index=index,
-        )
+        df_new = pd.DataFrame(index=df.index)
+    
+        for col in df.columns:
+            if is_pint_type(df[col].dtype):
+                # Convert to base units
+                df_new[col] = df[col].values.quantity.to_base_units()
+            else:
+                # Copy non-pint columns as-is
+                df_new[col] = df[col]
+    
+        return df_new
 
     def convert_object_dtype(self):
         df = self._obj
