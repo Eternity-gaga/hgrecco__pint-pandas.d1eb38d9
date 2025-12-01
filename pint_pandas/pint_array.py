@@ -192,8 +192,7 @@ class PintType(ExtensionDtype):
         Invoked by unicode(df) in py2 only. Yields a Unicode String in both
         py2/py3.
         """
-
-        return self.name
+        return f"PintType[{self.units}]"
 
     def _get_common_dtype(self, dtypes):
         """return the common dtype from list provided.
