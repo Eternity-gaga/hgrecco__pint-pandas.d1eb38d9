@@ -661,7 +661,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         from pandas.api.types import infer_dtype
 
         if infer_dtype(values) != "object":
-            values = pd.array(values, copy=False)
+            pass
         return cls(values, dtype=original.dtype)
 
     def _values_for_factorize(self):
