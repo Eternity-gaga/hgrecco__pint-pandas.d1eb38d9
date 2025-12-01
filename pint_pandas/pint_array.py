@@ -366,7 +366,14 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             return type(self)(result)
 
     def __pos__(self):
-        return 1 * self
+        """Implement unary positive operator (+)
+    
+        Returns
+        -------
+        PintArray
+            A new PintArray with same values and units as original
+        """
+        return type(self)(self._data, dtype=self.dtype)
 
     def __neg__(self):
         return -1 * self
