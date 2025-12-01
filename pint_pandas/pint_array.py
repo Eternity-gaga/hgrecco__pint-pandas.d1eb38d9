@@ -1142,13 +1142,11 @@ class PintDataFrameAccessor(object):
         )
 
     def convert_object_dtype(self):
-        df = self._obj
-        df_new = pd.DataFrame()
         for col in df.columns:
             s = df[col]
             if s.dtype == "object":
                 try:
-                    df_new[col] = s.pint.convert_object_dtype()
+                    pass
                 except AttributeError:
                     df_new[col] = s
             else:
