@@ -1041,11 +1041,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         }
 
         if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._accumulate(name, **kwds)  # type: ignore
-            except NotImplementedError:
-                result = functions[name](self.numpy_data, **kwds)
+            pass
 
         return self._from_sequence(result, self.units)
 
