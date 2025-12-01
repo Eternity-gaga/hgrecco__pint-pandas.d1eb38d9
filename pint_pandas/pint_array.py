@@ -527,7 +527,15 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return pd.array(self.quantity.m, dtype, copy)
 
     @property
+    @property
     def units(self):
+        """Return the units of the physical quantities in this array.
+    
+        Returns
+        -------
+        pint.Unit
+            The units of the quantities in this array.
+        """
         return self._dtype.units
 
     @property
