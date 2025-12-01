@@ -803,8 +803,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                 # validates length
                 # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
                 try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
+                    pass
                 except TypeError:
                     pass
 
@@ -823,9 +822,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     return type(param[0])([p.m_as(units) for p in param], units)
                 else:
                     return param
-
-            if isinstance(other, (Series, DataFrame, Index)):
-                return NotImplemented
             lvalues = self.quantity
             validate_length(lvalues, other)
             rvalues = convert_values(other)
@@ -838,12 +834,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     cls.from_1darray_quantity(res[0]),
                     cls.from_1darray_quantity(res[1]),
                 )
-
-            if coerce_to_dtype:
-                try:
-                    res = cls.from_1darray_quantity(res)
-                except TypeError:
-                    pass
 
             return res
 
