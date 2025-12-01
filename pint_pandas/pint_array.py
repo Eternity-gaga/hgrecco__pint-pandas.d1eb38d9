@@ -856,7 +856,48 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def _create_comparison_method(cls, op):
-        return cls._create_method(op, coerce_to_dtype=False)
+        def _cmp_method(self, other):
+            def validate_length(obj1, obj2):
+                # validates length
+                try:
+                    if len(obj1) != len(obj2):
+                        raise ValueError("Lengths must match")
+                except TypeError:
+                    pass
+
+            def convert_values(param):
+                # convert to a quantity or listlike
+                if isinstance(param, cls):
+                    return param.quantity
+                elif isinstance(param, (_Quantity, _Unit)):
+                    return param
+                elif (
+                    is_list_like(param)
+                    and len(param) > 0
+                    and isinstance(param[0], _Quantity)
+                ):
+                    units = param[0].units
+                    return type(param[0])([p.m_as(units) for p in param], units)
+                else:
+                    return param
+
+            if isinstance(other, (Series, DataFrame, Index)):
+                return NotImplemented
+            
+            lvalues = self.quantity
+            validate_length(lvalues, other)
+            rvalues = convert_values(other)
+        
+            # Perform the comparison operation
+            result = op(lvalues, rvalues)
+        
+            # Return boolean array (not a PintArray)
+            if isinstance(result, _Quantity):
+                return result.magnitude
+            return result
+
+        op_name = f"__{op.__name__}__"
+        return set_function_name(_cmp_method, op_name, cls)
 
     @classmethod
     def from_1darray_quantity(cls, quantity):
