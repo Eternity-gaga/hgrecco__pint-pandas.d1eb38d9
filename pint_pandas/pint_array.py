@@ -630,7 +630,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         """
         master_scalar = None
         try:
-            master_scalar = next(i for i in scalars if hasattr(i, "units"))
+            pass
         except StopIteration:
             if isinstance(scalars, PintArray):
                 dtype = scalars._dtype
