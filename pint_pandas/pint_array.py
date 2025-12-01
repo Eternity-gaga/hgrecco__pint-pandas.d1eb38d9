@@ -318,10 +318,17 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         self._Q = self.dtype.ureg.Quantity
 
     def __getstate__(self):
-        # we need to discard the cached _Q, which is not pickleable
-        ret = dict(self.__dict__)
-        ret.pop("_Q")
-        return ret
+        """Return the internal state of the PintArray for pickling.
+    
+        Returns
+        -------
+        dict
+            A dictionary containing the state needed to reconstruct the object.
+        """
+        return {
+            '_data': self._data,
+            '_dtype': self._dtype,
+        }
 
     def __setstate__(self, dct):
         self.__dict__.update(dct)
