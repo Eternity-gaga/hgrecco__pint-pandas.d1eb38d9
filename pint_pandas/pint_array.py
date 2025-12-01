@@ -952,7 +952,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
         """
         if pandas_version_info < (2, 1):
-            ser = pd.Series(self._to_array_of_quantity())
             arr = ser.map(mapper, na_action).values
         else:
             from pandas.core.algorithms import map_array
