@@ -725,12 +725,29 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return self._from_sequence(unique(data), dtype=self.dtype)
 
     def __contains__(self, item) -> Union[bool, np.bool_]:
-        if not isinstance(item, _Quantity):
-            return False
-        elif pd.isna(item.magnitude):
-            return cast(np.ndarray, self.isna()).any()
-        else:
-            return super().__contains__(item)
+        """Check if item is contained in the PintArray.
+    
+        Parameters
+        ----------
+        item : Any
+            The item to check for existence in the array. If it's a Quantity,
+            it will be converted to the array's units before comparison.
+        
+        Returns
+        -------
+        bool or numpy.bool_
+            True if item is found in the array, False otherwise.
+        """
+        if isinstance(item, _Quantity):
+            try:
+                item = item.to(self.units).magnitude
+            except pint.DimensionalityError:
+                return False
+    
+        if pd.isna(item):
+            return any(pd.isna(self._data))
+    
+        return item in self._data
 
     @property
     def data(self):
