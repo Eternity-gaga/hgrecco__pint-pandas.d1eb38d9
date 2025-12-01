@@ -1196,6 +1196,7 @@ class Delegated:
     to_series = True
 
     def __init__(self, name):
+        """TODO: Implement this function"""
         self.name = name
 
 
