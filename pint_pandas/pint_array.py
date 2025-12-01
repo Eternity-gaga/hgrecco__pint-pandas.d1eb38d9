@@ -156,10 +156,21 @@ class PintType(ExtensionDtype):
         return hash(str(self))
 
     def __eq__(self, other):
-        try:
-            other = PintType(other)
-        except (ValueError, errors.UndefinedUnitError):
-            return False
+        """Check if two PintType objects are equal by comparing their units.
+    
+        Parameters
+        ----------
+        other : Any
+            The object to compare with
+        
+        Returns
+        -------
+        bool or NotImplemented
+            True if other is a PintType with same units, False if different units,
+            NotImplemented if other is not a PintType
+        """
+        if not isinstance(other, PintType):
+            return NotImplemented
         return self.units == other.units
 
     @classmethod
