@@ -91,19 +91,36 @@ class PintType(ExtensionDtype):
 
     @classmethod
     def _parse_dtype_strict(cls, units):
-        if isinstance(units, str):
-            if units.lower() == "pint[]":
-                units = "pint[dimensionless]"
-            if units.lower().startswith("pint["):
-                if not units[-1] == "]":
-                    raise ValueError("could not construct PintType")
-                m = cls._match.search(units)
-                if m is not None:
-                    units = m.group("units")
-            if units is not None:
-                return units
-
-        raise ValueError("could not construct PintType")
+        """Parse a string representation of units into a Pint Unit object.
+    
+        Parameters
+        ----------
+        units : str
+            String representation of units, e.g. "pint[m]" or "kg"
+        
+        Returns
+        -------
+        pint.Unit
+            Parsed unit object
+        
+        Raises
+        ------
+        ValueError
+            If the string cannot be parsed as valid units
+        """
+        if not isinstance(units, str):
+            raise ValueError(f"Expected string, got {type(units)}")
+    
+        # Try to match the PintType pattern (e.g. "pint[m]" or "Pint[kg]")
+        match = cls._match.match(units)
+        if match:
+            units = match.group("units")
+    
+        try:
+            # Parse the units string into a Pint Unit object
+            return cls.ureg.Unit(units)
+        except errors.UndefinedUnitError as e:
+            raise ValueError(f"Cannot parse '{units}' as valid units") from e
 
     @classmethod
     def construct_from_string(cls, string):
