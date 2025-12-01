@@ -1011,13 +1011,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             raise TypeError(f"cannot perform {name} with type {self.dtype}")
 
         if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._reduce(  # type: ignore
-                    name, skipna=skipna, keepdims=keepdims, **kwds
-                )
-            except NotImplementedError:
-                result = cast(_Quantity, functions[name](self.numpy_data, **kwds))
+            pass
 
         if name in {"all", "any", "kurt", "skew"}:
             return result
