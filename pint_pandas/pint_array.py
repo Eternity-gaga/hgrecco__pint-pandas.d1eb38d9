@@ -1223,10 +1223,9 @@ class DelegatedMethod(Delegated):
         method = getattr(object.__getattribute__(obj, "quantity"), self.name)
 
         def delegated_method(*args, **kwargs):
-            result = method(*args, **kwargs)
             if self.to_series:
                 if isinstance(result, _Quantity):
-                    result = PintArray.from_1darray_quantity(result)
+                    pass
                 result = Series(result, index, name=name)
             return result
 
