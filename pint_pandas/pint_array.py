@@ -220,14 +220,6 @@ class PintType(ExtensionDtype):
             for dtype in dtypes
         ):
             return self
-        # Otherwise return PintType with undefined units
-        elif all(
-            isinstance(dtype, PintType) or pd.api.types.is_numeric_dtype(dtype)
-            for dtype in dtypes
-        ):
-            return PintType
-        else:
-            return None
 
 
 _NumpyEADtype = (
