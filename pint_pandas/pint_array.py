@@ -148,7 +148,9 @@ class PintType(ExtensionDtype):
         return str("pint[{units}]".format(units=self.units))
 
     @property
+    @property
     def na_value(self):
+        """The NA value for this dtype, a Quantity with NaN magnitude and dtype's units"""
         return self.ureg.Quantity(np.nan, self.units)
 
     def __hash__(self):
