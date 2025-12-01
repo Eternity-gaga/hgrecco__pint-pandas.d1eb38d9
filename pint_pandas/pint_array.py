@@ -329,7 +329,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
         out = kwargs.get("out", ())
-        for x in inputs + out:
+        for x in out + inputs:
             # Only support operations with instances of _HANDLED_TYPES.
             # Use ArrayLike instead of type(self) for isinstance to
             # allow subclasses that don't override __array_ufunc__ to
