@@ -19,12 +19,18 @@ __all__ = ["PintArray", "PintType", "__version__"]
 
 
 def show_versions():
-    deps = [
-        "pint_pandas",
-        "pint",
-        "pandas",
-        "numpy",
-    ]
+    """Print versions of the package and its dependencies."""
+    import sys
+    import platform
+    import pandas
+    import pint
 
-    versions = {dep: version(dep) for dep in deps}
-    pprint.pprint(versions)
+    print("\nINSTALLED VERSIONS")
+    print("------------------")
+    print(f"python: {sys.version}")
+    print(f"pint-pandas: {__version__}")
+    print(f"pandas: {pandas.__version__}")
+    print(f"pint: {pint.__version__}")
+    print(f"system: {platform.system()}")
+    print(f"release: {platform.release()}")
+    print(f"machine: {platform.machine()}")
