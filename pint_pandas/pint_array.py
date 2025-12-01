@@ -852,7 +852,36 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def _create_arithmetic_method(cls, op):
-        return cls._create_method(op)
+        def _binop(self, other):
+            def convert_values(param):
+                if isinstance(param, cls):
+                    return param.quantity
+                elif isinstance(param, (_Quantity, _Unit)):
+                    return param
+                elif is_list_like(param) and len(param) > 0 and isinstance(param[0], _Quantity):
+                    units = param[0].units
+                    return type(param[0])([p.m_as(units) for p in param], units)
+                else:
+                    return param
+
+            if isinstance(other, (Series, DataFrame, Index)):
+                return NotImplemented
+
+            lvalues = self.quantity
+            rvalues = convert_values(other)
+
+            try:
+                res = op(lvalues, rvalues)
+            except (TypeError, pint.DimensionalityError):
+                return NotImplemented
+
+            try:
+                return cls.from_1darray_quantity(res)
+            except TypeError:
+                return res
+
+        op_name = f"__{op.__name__}__"
+        return set_function_name(_binop, op_name, cls)
 
     @classmethod
     def _create_comparison_method(cls, op):
