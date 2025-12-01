@@ -372,7 +372,8 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return -1 * self
 
     def __abs__(self):
-        return type(self)(self._Q(np.abs(self._data), self._dtype.units))
+        """Return a PintArray with absolute values of the elements while preserving units."""
+        return type(self)(np.abs(self._data), dtype=self._dtype)
 
     @property
     def dtype(self):
