@@ -255,8 +255,6 @@ dtypeunmap = {v: k for k, v in ddtypemap.items()}
 
 
 def convert_np_inputs(inputs):
-    if isinstance(inputs, tuple):
-        return tuple(x.quantity if isinstance(x, PintArray) else x for x in inputs)
     if isinstance(inputs, dict):
         return {
             item: (x.quantity if isinstance(x, PintArray) else x) for item, x in inputs
