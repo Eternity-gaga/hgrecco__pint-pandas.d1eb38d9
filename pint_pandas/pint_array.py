@@ -872,14 +872,22 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return np.array(self._data, dtype=dtype)
 
     def _to_array_of_quantity(self, copy=False):
-        qtys = [
-            self._Q(item, self._dtype.units)
-            if not pd.isna(item)
-            else self.dtype.na_value
-            for item in self._data
-        ]
-        with warnings.catch_warnings(record=True):
-            return np.array(qtys, dtype="object")
+        """Convert the PintArray to a numpy array of Quantity objects.
+    
+        Parameters
+        ----------
+        copy : bool, default False
+            Whether to copy the underlying data.
+        
+        Returns
+        -------
+        np.ndarray
+            Array of Quantity objects with the same units as the PintArray.
+        """
+        data = self._data
+        if copy:
+            data = data.copy()
+        return np.array([self._Q(x, self.units) for x in data])
 
     def searchsorted(self, value, side="left", sorter=None):
         """
