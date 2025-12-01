@@ -865,11 +865,25 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return cls(quantity.magnitude, quantity.units)
 
     def __array__(self, dtype=None, copy=False):
-        if dtype is None or is_object_dtype(dtype):
+        """Convert the array to a numpy array.
+
+        Parameters
+        ----------
+        dtype : str or dtype
+            Typecode or data-type to which the array is cast.
+        copy : bool, default False
+            Whether to copy the data, even if not necessary. If False,
+            a copy is made only if the old dtype does not match the
+            new dtype.
+
+        Returns
+        -------
+        array : ndarray
+            NumPy ndarray with 'dtype' for its dtype.
+        """
+        if dtype == np.object_ or dtype == object:
             return self._to_array_of_quantity(copy=copy)
-        if is_string_dtype(dtype):
-            return np.array([str(x) for x in self.quantity], dtype=str)
-        return np.array(self._data, dtype=dtype)
+        return np.array(self.numpy_data, dtype=dtype, copy=copy)
 
     def _to_array_of_quantity(self, copy=False):
         qtys = [
