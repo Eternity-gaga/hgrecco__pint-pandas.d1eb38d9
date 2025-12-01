@@ -1030,8 +1030,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return self._Q(result, self.units)
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwds):
-        if name == "cumprod":
-            raise TypeError("cumprod not supported for pint arrays")
         functions: Dict[
             str, Callable[[np._typing._SupportsArray[np.dtype[Any]]], Any]
         ] = {
@@ -1039,13 +1037,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             "cummax": np.maximum.accumulate,
             "cumsum": np.cumsum,
         }
-
-        if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._accumulate(name, **kwds)  # type: ignore
-            except NotImplementedError:
-                result = functions[name](self.numpy_data, **kwds)
 
         return self._from_sequence(result, self.units)
 
