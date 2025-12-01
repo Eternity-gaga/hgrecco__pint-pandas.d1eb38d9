@@ -418,14 +418,12 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             return
 
         if isinstance(value, _Quantity):
-            value = value.to(self.units).magnitude
+            pass
         elif is_list_like(value) and len(value) > 0:
             if isinstance(value[0], _Quantity):
                 value = [item.to(self.units).magnitude for item in value]
             if len(value) == 1:
-                value = value[0]
-
-        key = check_array_indexer(self, key)
+                pass
         # Filter out invalid values for our array type(s)
         try:
             self._data[key] = value
