@@ -391,7 +391,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return len(self._data)
 
     def __getitem__(self, item):
-        # type (Any) -> Any
         """Select a subset of self.
         Parameters
         ----------
@@ -404,12 +403,14 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         -------
         item : scalar or PintArray
         """
-        if is_integer(item):
-            return self._Q(self._data[item], self.units)
-
-        item = check_array_indexer(self, item)
-
-        return self.__class__(self._data[item], self.dtype)
+        if isinstance(item, numbers.Integral):
+            result = self._data[item]
+            if pd.isna(result):
+                return self.dtype.na_value
+            return self._Q(result, self._dtype.units)
+        else:
+            # Handle slice or array indexing
+            return type(self)(self._data[item], dtype=self._dtype)
 
     def __setitem__(self, key, value):
         # need to not use `not value` on numpy arrays
