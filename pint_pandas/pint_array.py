@@ -582,8 +582,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         """
         from pandas.core.algorithms import take
         from pandas.api.types import is_scalar
-
-        data = self._data
         if allow_fill and fill_value is None:
             fill_value = self.dtype.na_value
         if isinstance(fill_value, _Quantity):
@@ -595,8 +593,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            # Turn off warning that PandasArray is deprecated for ``take``
-            result = take(data, indices, fill_value=fill_value, allow_fill=allow_fill)
 
         return PintArray(result, dtype=self.dtype)
 
