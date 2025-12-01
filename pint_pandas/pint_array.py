@@ -93,7 +93,7 @@ class PintType(ExtensionDtype):
     def _parse_dtype_strict(cls, units):
         if isinstance(units, str):
             if units.lower() == "pint[]":
-                units = "pint[dimensionless]"
+                pass
             if units.lower().startswith("pint["):
                 if not units[-1] == "]":
                     raise ValueError("could not construct PintType")
