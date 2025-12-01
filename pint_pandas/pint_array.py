@@ -1200,16 +1200,32 @@ class Delegated:
 
 
 class DelegatedProperty(Delegated):
+
     def __get__(self, obj, type=None):
-        index = object.__getattribute__(obj, "_index")
-        name = object.__getattribute__(obj, "_name")
-        result = getattr(object.__getattribute__(obj, "quantity"), self.name)
+        """Delegate property access to the underlying quantity array.
+        
+        Parameters
+        ----------
+        obj : PintSeriesAccessor
+            The series accessor instance
+        type : type, optional
+            The class that owns the descriptor, by default None
+            
+        Returns
+        -------
+        Any
+            The property value from the underlying quantity, either as a scalar
+            or as a Series depending on the property type
+        """
+        if obj is None:
+            return self
+        quantity = object.__getattribute__(obj, "quantity")
+        result = getattr(quantity, self.name)
         if self.to_series:
-            if isinstance(result, _Quantity):
-                result = PintArray(result)
+            index = object.__getattribute__(obj, "_index")
+            name = object.__getattribute__(obj, "_name")
             return Series(result, index, name=name)
-        else:
-            return result
+        return result
 
 
 class DelegatedScalarProperty(DelegatedProperty):
