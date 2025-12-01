@@ -369,7 +369,8 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return 1 * self
 
     def __neg__(self):
-        return -1 * self
+        """Return the negative of each element in the array while preserving units."""
+        return type(self)(self._Q(-self._data, self._dtype.units))
 
     def __abs__(self):
         return type(self)(self._Q(np.abs(self._data), self._dtype.units))
