@@ -693,24 +693,22 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         --------
         Series.value_counts
         """
-
-        from pandas import Series
-
-        # compute counts on the data with no nans
-        data = self._data
-        nafilt = pd.isna(data)
-        na_value = pd.NA  # NA value for index, not data, so not quantified
-        data = data[~nafilt]
-        index = list(set(data))
-
-        data_list = data.tolist()
-        array = [data_list.count(item) for item in index]
-
-        if not dropna:
-            index.append(na_value)
-            array.append(nafilt.sum())
-
-        return Series(np.asarray(array), index=index)
+        from pandas import Series, Index
+    
+        # Get the unique values and their counts
+        values, counts = np.unique(self._data, return_counts=True)
+    
+        # Create a Series from the counts
+        result = Series(counts, index=values, name='count')
+    
+        # Sort by counts in descending order
+        result = result.sort_values(ascending=False)
+    
+        # Handle NA values based on dropna parameter
+        if dropna:
+            result = result[result.index.notna()]
+    
+        return result
 
     def unique(self):
         """Compute the PintArray of unique values.
