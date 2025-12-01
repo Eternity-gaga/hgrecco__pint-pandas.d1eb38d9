@@ -480,14 +480,15 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return formatting_function
 
     def isna(self):
-        # type: () -> np.ndarray
         """Return a Boolean NumPy array indicating if each value is missing.
 
         Returns
         -------
         missing : np.array
         """
-        return cast(np.ndarray, self._data.isna())
+        if hasattr(self._data, 'isna'):
+            return self._data.isna()
+        return pd.isna(self._data)
 
     def astype(self, dtype, copy=True):
         """Cast to a NumPy array with 'dtype'.
