@@ -306,12 +306,8 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             values = values._data
         if isinstance(values, np.ndarray):
             dtype = values.dtype
-            if dtype in ddtypemap:
-                dtype = ddtypemap[dtype]
             values = pd.array(values, copy=copy, dtype=dtype)
             copy = False
-        elif not isinstance(values, pd.core.arrays.numeric.NumericArray):
-            values = pd.array(values, copy=copy)
         if copy:
             values = values.copy()
         self._data = values
