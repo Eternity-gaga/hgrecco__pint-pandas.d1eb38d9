@@ -1057,8 +1057,6 @@ register_extension_dtype(PintType)
 
 @register_dataframe_accessor("pint")
 class PintDataFrameAccessor(object):
-    def __init__(self, pandas_obj):
-        self._obj = pandas_obj
 
     def quantify(self, level=-1):
         df = self._obj
@@ -1123,6 +1121,8 @@ class PintDataFrameAccessor(object):
         df_new.columns.names = df.columns.names + ["unit"]
 
         return df_new
+    def __init__(self, pandas_obj):
+        self._obj = pandas_obj
 
     def to_base_units(self):
         obj = self._obj
