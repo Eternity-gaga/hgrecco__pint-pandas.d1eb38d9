@@ -328,21 +328,41 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         self._Q = self.dtype.ureg.Quantity
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
-        out = kwargs.get("out", ())
-        for x in inputs + out:
-            # Only support operations with instances of _HANDLED_TYPES.
-            # Use ArrayLike instead of type(self) for isinstance to
-            # allow subclasses that don't override __array_ufunc__ to
-            # handle ArrayLike objects.
-            if not isinstance(x, self._HANDLED_TYPES + (PintArray,)):
-                return NotImplemented
-
-        # Defer to pint's implementation of the ufunc.
-        inputs = convert_np_inputs(inputs)
-        if out:
-            kwargs["out"] = convert_np_inputs(out)
-        result = getattr(ufunc, method)(*inputs, **kwargs)
-        return self._convert_np_result(result)
+        """Handle NumPy ufunc operations on PintArray objects."""
+        # Convert inputs to quantities
+        inputs = tuple(
+            x.quantity if isinstance(x, PintArray) else x
+            for x in inputs
+        )
+    
+        # Get the output units if this is a supported ufunc
+        try:
+            # Use pint's ufunc handling to determine output units
+            result = self._Q(1, self.units).__array_ufunc__(
+                ufunc, method, *inputs, **kwargs
+            )
+        except (AttributeError, pint.DimensionalityError):
+            # Fall back to numpy's implementation for unsupported operations
+            result = getattr(ufunc, method)(*inputs, **kwargs)
+    
+        # Convert the result back to a PintArray if appropriate
+        if isinstance(result, _Quantity):
+            if is_list_like(result.magnitude):
+                return PintArray.from_1darray_quantity(result)
+            return result
+        elif isinstance(result, tuple):
+            # Handle multiple return values
+            return tuple(
+                PintArray.from_1darray_quantity(x) if isinstance(x, _Quantity) else x
+                for x in result
+            )
+        elif ufunc.__name__ in ('equal', 'not_equal', 'less', 'less_equal',
+                              'greater', 'greater_equal'):
+            # Comparison operations return bool arrays, not PintArrays
+            return result
+        else:
+            # For other cases (e.g., reductions), return as-is
+            return result
 
     def _convert_np_result(self, result):
         if isinstance(result, _Quantity) and is_list_like(result.m):
