@@ -470,12 +470,10 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             )
 
         def formatting_function(quantity):
-            if isinstance(quantity.magnitude, float):
-                return "{:{float_format}}".format(
-                    quantity.magnitude, float_format=float_format
-                )
-            else:
-                return str(quantity.magnitude)
+            """TODO: Implement this function"""
+            if pd.isna(quantity):
+                return None
+            return f"{quantity.magnitude:{float_format}} {quantity.units:~}"
 
         return formatting_function
 
