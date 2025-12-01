@@ -1024,7 +1024,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         if name == "var":
             if keepdims:
                 return PintArray(result, f"pint[({self.units})**2]")
-            return self._Q(result, self.units**2)
+            return self._Q(result, 2**self.units)
         if keepdims:
             return PintArray(result, self.dtype)
         return self._Q(result, self.units)
