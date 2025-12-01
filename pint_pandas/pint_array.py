@@ -652,9 +652,37 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def _from_sequence_of_strings(cls, scalars, dtype=None, copy=False):
-        if not dtype:
-            dtype = PintType.construct_from_quantity_string(scalars[0])
-        return cls._from_sequence([dtype.ureg.Quantity(x) for x in scalars])
+        """Create a PintArray from a sequence of strings representing quantities.
+    
+        Parameters
+        ----------
+        scalars : Sequence[str]
+            Strings representing quantities with units (e.g. ["1 m", "2 ft"])
+        dtype : PintType or str, optional
+            The dtype for the array. If None, will be inferred from the scalars.
+        copy : bool, default False
+            Whether to copy the underlying data.
+        
+        Returns
+        -------
+        PintArray
+        """
+        if dtype is not None and not isinstance(dtype, PintType):
+            dtype = PintType(dtype)
+    
+        ureg = dtype.ureg if dtype is not None else pint.get_application_registry()
+    
+        quantities = []
+        for s in scalars:
+            if pd.isna(s):
+                quantities.append(np.nan)
+            else:
+                try:
+                    quantities.append(ureg.Quantity(s))
+                except (ValueError, errors.UndefinedUnitError):
+                    quantities.append(np.nan)
+    
+        return cls._from_sequence(quantities, dtype=dtype, copy=copy)
 
     @classmethod
     def _from_factorized(cls, values, original):
