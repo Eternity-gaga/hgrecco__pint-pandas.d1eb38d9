@@ -860,9 +860,24 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def from_1darray_quantity(cls, quantity):
+        """Create a new PintArray from a 1D pint Quantity array.
+    
+        Parameters
+        ----------
+        quantity : pint.Quantity
+            The quantity to convert to a PintArray. Must be 1-dimensional.
+        
+        Returns
+        -------
+        PintArray
+            A new PintArray containing the quantity's values and units.
+        """
+        if not isinstance(quantity, _Quantity):
+            raise TypeError("Input must be a pint Quantity")
         if not is_list_like(quantity.magnitude):
-            raise TypeError("quantity's magnitude is not list like")
-        return cls(quantity.magnitude, quantity.units)
+            raise ValueError("Input must be a 1D array-like quantity")
+        
+        return cls(quantity.magnitude, dtype=quantity.units)
 
     def __array__(self, dtype=None, copy=False):
         if dtype is None or is_object_dtype(dtype):
