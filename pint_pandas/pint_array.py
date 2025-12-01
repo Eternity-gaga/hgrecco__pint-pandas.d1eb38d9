@@ -1080,49 +1080,40 @@ class PintDataFrameAccessor(object):
         return df_new
 
     def dequantify(self):
-        def formatter_func(dtype):
-            # TODO: remove once pint 0.24 is min version supported
-            if version_parse(pint.__version__).base_version < "0.24":
-                formatter = "{:" + dtype.ureg.default_format + "}"
-            else:
-                formatter = "{:" + dtype.ureg.formatter.default_format + "}"
-            return formatter.format(dtype.units)
-
+        """Convert PintArray columns back to numeric columns with units in the column index.
+    
+        Returns:
+            DataFrame: New DataFrame with numeric values and units in the column MultiIndex
+        """
         df = self._obj
-
-        df_columns = df.columns.to_frame()
-        df_columns["units"] = [
-            formatter_func(df.dtypes.iloc[i])
-            if isinstance(df.dtypes.iloc[i], PintType)
-            else NO_UNIT
-            for i, col in enumerate(df.columns)
-        ]
-
-        data_for_df = []
-        for i, col in enumerate(df.columns):
-            if isinstance(df.dtypes.iloc[i], PintType):
-                data_for_df.append(
-                    pd.Series(
-                        data=df.iloc[:, i].values.data,
-                        name=tuple(df_columns.iloc[i]),
-                        index=df.index,
-                        copy=False,
-                    )
-                )
+        data = {}
+        units = []
+    
+        for col in df.columns:
+            if isinstance(df[col].dtype, PintType):
+                data[col] = df[col].pint.m
+                units.append(str(df[col].pint.units))
             else:
-                data_for_df.append(
-                    pd.Series(
-                        data=df.iloc[:, i].values,
-                        name=tuple(df_columns.iloc[i]),
-                        index=df.index,
-                        copy=False,
-                    )
-                )
-
-        df_new = pd.concat(data_for_df, axis=1, copy=False)
-        df_new.columns.names = df.columns.names + ["unit"]
-
-        return df_new
+                data[col] = df[col]
+                units.append(NO_UNIT)
+    
+        # Create new DataFrame with same index
+        result = pd.DataFrame(data, index=df.index)
+    
+        # Add units to column MultiIndex
+        if isinstance(result.columns, pd.MultiIndex):
+            # If already MultiIndex, add units as new level
+            new_columns = result.columns.to_frame()
+            new_columns['unit'] = units
+            result.columns = pd.MultiIndex.from_frame(new_columns)
+        else:
+            # Convert to MultiIndex with units
+            result.columns = pd.MultiIndex.from_arrays(
+                [result.columns, units],
+                names=[None, 'unit']
+            )
+    
+        return result
 
     def to_base_units(self):
         obj = self._obj
