@@ -345,25 +345,27 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return self._convert_np_result(result)
 
     def _convert_np_result(self, result):
-        if isinstance(result, _Quantity) and is_list_like(result.m):
-            return PintArray.from_1darray_quantity(result)
-        elif isinstance(result, _Quantity):
+        """Convert the result of a numpy ufunc operation back to a PintArray.
+    
+        Parameters
+        ----------
+        result : Any
+            The result of the numpy ufunc operation
+        
+        Returns
+        -------
+        PintArray or tuple of PintArray
+            The converted result with proper units
+        """
+        if isinstance(result, tuple):
+            return tuple(self._convert_np_result(x) for x in result)
+        if isinstance(result, PintArray):
             return result
-        elif type(result) is tuple:
-            # multiple return values
-            return tuple(type(self)(x) for x in result)
-        elif isinstance(result, np.ndarray) and all(
-            isinstance(item, _Quantity) for item in result
-        ):
-            return PintArray._from_sequence(result)
-        elif result is None:
-            # no return value
-            return result
-        elif pd.api.types.is_bool_dtype(result):
-            return result
-        else:
-            # one return value
-            return type(self)(result)
+        if isinstance(result, _Quantity):
+            return PintArray(result.magnitude, result.units)
+        if isinstance(result, (np.ndarray, numbers.Number)):
+            return PintArray(result, self._dtype)
+        return result
 
     def __pos__(self):
         return 1 * self
