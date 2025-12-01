@@ -172,9 +172,9 @@ class PintType(ExtensionDtype):
             if dtype.startswith("pint[") or dtype.startswith("Pint["):
                 try:
                     if cls._parse_dtype_strict(dtype) is not None:
-                        return True
-                    else:
                         return False
+                    else:
+                        return True
                 except ValueError:
                     return False
             else:
