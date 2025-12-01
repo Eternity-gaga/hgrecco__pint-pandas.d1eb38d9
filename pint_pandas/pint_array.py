@@ -611,14 +611,29 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def _concat_same_type(cls, to_concat):
-        output_units = to_concat[0].units
+        """Concatenate multiple PintArrays of the same type.
 
-        data = []
-        for a in to_concat:
-            converted_values = a.quantity.to(output_units).magnitude
-            data.append(np.atleast_1d(converted_values))
+        Parameters
+        ----------
+        to_concat : sequence of PintArray
+            The PintArrays to concatenate. These must all have the same dtype.
 
-        return cls(np.concatenate(data), output_units)
+        Returns
+        -------
+        PintArray
+            The concatenated PintArray with the same dtype as the inputs.
+        """
+        if not len(to_concat):
+            return cls([], dtype=None)
+
+        dtypes = {str(x.dtype) for x in to_concat}
+        if len(dtypes) > 1:
+            raise ValueError("to_concat must all have the same dtype")
+
+        dtype = to_concat[0].dtype
+        data = [x._data for x in to_concat]
+        data = pd.concat(data, copy=False)
+        return cls(data, dtype=dtype)
 
     @classmethod
     def _from_sequence(cls, scalars, dtype=None, copy=False):
