@@ -1217,20 +1217,26 @@ class DelegatedScalarProperty(DelegatedProperty):
 
 
 class DelegatedMethod(Delegated):
+
     def __get__(self, obj, type=None):
-        index = object.__getattribute__(obj, "_index")
-        name = object.__getattribute__(obj, "_name")
-        method = getattr(object.__getattribute__(obj, "quantity"), self.name)
-
-        def delegated_method(*args, **kwargs):
+        if obj is None:
+            return self
+        
+        # Get the method from the underlying quantity
+        method = getattr(obj.quantity, self.name)
+        
+        def wrapper(*args, **kwargs):
+            # Call the method on the quantity
             result = method(*args, **kwargs)
+            
             if self.to_series:
+                # Convert result to Series if needed
                 if isinstance(result, _Quantity):
-                    result = PintArray.from_1darray_quantity(result)
-                result = Series(result, index, name=name)
+                    result = PintArray(result)
+                return Series(result, index=obj._index, name=obj._name)
             return result
-
-        return delegated_method
+            
+        return wrapper
 
 
 class DelegatedScalarMethod(DelegatedMethod):
