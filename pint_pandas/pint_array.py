@@ -136,9 +136,13 @@ class PintType(ExtensionDtype):
             raise TypeError(
                 f"'construct_from_quantity_string' expects a string, got {type(string)}"
             )
-
-        quantity = cls.ureg.Quantity(string)
-        return cls(units=quantity.units)
+        try:
+            # Parse the string as a quantity using the class's unit registry
+            quantity = cls.ureg.Quantity(string)
+            # Create a PintType from the quantity's units
+            return cls(units=quantity.units)
+        except (ValueError, errors.UndefinedUnitError) as e:
+            raise TypeError(f"Cannot construct a 'PintType' from '{string}'") from e
 
     # def __unicode__(self):
     # return compat.text_type(self.name)
