@@ -1178,9 +1178,29 @@ class PintSeriesAccessor(object):
 
     @staticmethod
     def _is_object_dtype_and_quantity(obj):
-        return obj.dtype == "object" and all(
-            [(isinstance(item, _Quantity) or pd.isna(item)) for item in obj.values]
-        )
+        """Check if the object has object dtype and contains pint Quantity objects.
+    
+        Parameters
+        ----------
+        obj : pandas.Series
+            The object to check
+        
+        Returns
+        -------
+        bool
+            True if the object has object dtype and contains at least one pint Quantity,
+            False otherwise
+        """
+        if not is_object_dtype(obj.dtype):
+            return False
+        
+        # Check first non-NA value if possible
+        try:
+            first_val = obj[~obj.isna()].iloc[0]
+            return isinstance(first_val, _Quantity)
+        except IndexError:
+            # Empty or all NA series
+            return False
 
     def convert_object_dtype(self):
         return pd.Series(
