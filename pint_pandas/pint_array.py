@@ -324,6 +324,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return ret
 
     def __setstate__(self, dct):
+        """Restore the state of the PintArray when unpickling"""
         self.__dict__.update(dct)
         self._Q = self.dtype.ureg.Quantity
 
