@@ -1201,15 +1201,11 @@ class Delegated:
 
 class DelegatedProperty(Delegated):
     def __get__(self, obj, type=None):
-        index = object.__getattribute__(obj, "_index")
-        name = object.__getattribute__(obj, "_name")
-        result = getattr(object.__getattribute__(obj, "quantity"), self.name)
-        if self.to_series:
-            if isinstance(result, _Quantity):
-                result = PintArray(result)
-            return Series(result, index, name=name)
-        else:
-            return result
+        """Get the property from the underlying quantity object."""
+        if obj is None:
+            return self
+        quantity = obj.pandas_obj.values.quantity
+        return getattr(quantity, self.name)
 
 
 class DelegatedScalarProperty(DelegatedProperty):
