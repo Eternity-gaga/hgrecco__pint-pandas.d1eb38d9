@@ -1081,12 +1081,21 @@ class PintDataFrameAccessor(object):
 
     def dequantify(self):
         def formatter_func(dtype):
-            # TODO: remove once pint 0.24 is min version supported
-            if version_parse(pint.__version__).base_version < "0.24":
-                formatter = "{:" + dtype.ureg.default_format + "}"
-            else:
-                formatter = "{:" + dtype.ureg.formatter.default_format + "}"
-            return formatter.format(dtype.units)
+            """Format a PintType dtype into its unit string representation
+    
+            Parameters
+            ----------
+            dtype : Any
+                The dtype to format, expected to be a PintType
+        
+            Returns
+            -------
+            str
+                The string representation of the units if dtype is PintType
+            """
+            if isinstance(dtype, PintType):
+                return str(dtype.units)
+            return NO_UNIT
 
         df = self._obj
 
