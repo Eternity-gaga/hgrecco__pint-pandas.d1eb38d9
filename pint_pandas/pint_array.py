@@ -809,20 +809,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     pass
 
             def convert_values(param):
-                # convert to a quantity or listlike
-                if isinstance(param, cls):
-                    return param.quantity
-                elif isinstance(param, (_Quantity, _Unit)):
-                    return param
-                elif (
-                    is_list_like(param)
-                    and len(param) > 0
-                    and isinstance(param[0], _Quantity)
-                ):
-                    units = param[0].units
-                    return type(param[0])([p.m_as(units) for p in param], units)
-                else:
-                    return param
+                pass
 
             if isinstance(other, (Series, DataFrame, Index)):
                 return NotImplemented
