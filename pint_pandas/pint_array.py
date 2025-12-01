@@ -144,8 +144,10 @@ class PintType(ExtensionDtype):
     # return compat.text_type(self.name)
 
     @property
+    @property
     def name(self):
-        return str("pint[{units}]".format(units=self.units))
+        """Return the name of this dtype with units"""
+        return f"pint[{self.units}]"
 
     @property
     def na_value(self):
