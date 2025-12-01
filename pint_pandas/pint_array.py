@@ -927,10 +927,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         # 2. Values between the values in the `data_for_sorting` fixture
         # 3. Missing values.
         arr = self._data
-        if isinstance(value, _Quantity):
-            value = value.to(self.units).magnitude
-        elif is_list_like(value) and len(value) > 0 and isinstance(value[0], _Quantity):
-            value = [item.to(self.units).magnitude for item in value]
         return arr.searchsorted(value, side=side, sorter=sorter)
 
     def map(self, mapper, na_action=None):
