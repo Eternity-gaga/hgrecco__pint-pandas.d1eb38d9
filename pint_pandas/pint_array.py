@@ -800,13 +800,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
         def _binop(self, other):
             def validate_length(obj1, obj2):
-                # validates length
-                # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
-                try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
-                except TypeError:
-                    pass
+                pass
 
             def convert_values(param):
                 # convert to a quantity or listlike
