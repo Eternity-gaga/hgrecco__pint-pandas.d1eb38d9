@@ -328,7 +328,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         self._Q = self.dtype.ureg.Quantity
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
-        out = kwargs.get("out", ())
         for x in inputs + out:
             # Only support operations with instances of _HANDLED_TYPES.
             # Use ArrayLike instead of type(self) for isinstance to
@@ -336,9 +335,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             # handle ArrayLike objects.
             if not isinstance(x, self._HANDLED_TYPES + (PintArray,)):
                 return NotImplemented
-
-        # Defer to pint's implementation of the ufunc.
-        inputs = convert_np_inputs(inputs)
         if out:
             kwargs["out"] = convert_np_inputs(out)
         result = getattr(ufunc, method)(*inputs, **kwargs)
