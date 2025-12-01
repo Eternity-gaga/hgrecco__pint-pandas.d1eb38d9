@@ -345,25 +345,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return self._convert_np_result(result)
 
     def _convert_np_result(self, result):
-        if isinstance(result, _Quantity) and is_list_like(result.m):
-            return PintArray.from_1darray_quantity(result)
-        elif isinstance(result, _Quantity):
-            return result
-        elif type(result) is tuple:
-            # multiple return values
-            return tuple(type(self)(x) for x in result)
-        elif isinstance(result, np.ndarray) and all(
-            isinstance(item, _Quantity) for item in result
-        ):
-            return PintArray._from_sequence(result)
-        elif result is None:
-            # no return value
-            return result
-        elif pd.api.types.is_bool_dtype(result):
-            return result
-        else:
-            # one return value
-            return type(self)(result)
+        pass
 
     def __pos__(self):
         return 1 * self
