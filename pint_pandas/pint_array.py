@@ -629,15 +629,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         PintArray._from_sequence([Q_(1,"m"),Q_(2,"m")])
         """
         master_scalar = None
-        try:
-            master_scalar = next(i for i in scalars if hasattr(i, "units"))
-        except StopIteration:
-            if isinstance(scalars, PintArray):
-                dtype = scalars._dtype
-            if dtype is None:
-                raise ValueError(
-                    "Cannot infer dtype. No dtype specified and empty array"
-                )
         if dtype is None:
             if not isinstance(master_scalar, _Quantity):
                 raise ValueError("No dtype specified and not a sequence of quantities")
