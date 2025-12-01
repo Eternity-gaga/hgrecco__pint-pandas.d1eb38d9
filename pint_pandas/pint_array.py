@@ -52,80 +52,6 @@ class PintType(ExtensionDtype):
     _cache = {}  # type: ignore
     ureg = pint.get_application_registry()
 
-    @property
-    def _is_numeric(self):
-        # type: () -> bool
-        return True
-
-    def __new__(cls, units=None):
-        """
-        Parameters
-        ----------
-        units : Pint units or string
-        """
-
-        if isinstance(units, PintType):
-            return units
-
-        elif units is None:
-            # empty constructor for pickle compat
-            return object.__new__(cls)
-
-        if not isinstance(units, _Unit):
-            units = cls._parse_dtype_strict(units)
-            # ureg.unit returns a quantity with a magnitude of 1
-            # eg 1 mm. Initialising a quantity and taking its unit
-            # TODO: Seperate units from quantities in pint
-            # to simplify this bit
-            units = cls.ureg.Quantity(1, units).units
-
-        try:
-            # TODO: fix when Pint implements Callable typing
-            # TODO: wrap string into PintFormatStr class
-            return cls._cache["{:P}".format(units)]  # type: ignore
-        except KeyError:
-            u = object.__new__(cls)
-            u.units = units
-            cls._cache["{:P}".format(units)] = u  # type: ignore
-            return u
-
-    @classmethod
-    def _parse_dtype_strict(cls, units):
-        if isinstance(units, str):
-            if units.lower() == "pint[]":
-                units = "pint[dimensionless]"
-            if units.lower().startswith("pint["):
-                if not units[-1] == "]":
-                    raise ValueError("could not construct PintType")
-                m = cls._match.search(units)
-                if m is not None:
-                    units = m.group("units")
-            if units is not None:
-                return units
-
-        raise ValueError("could not construct PintType")
-
-    @classmethod
-    def construct_from_string(cls, string):
-        """
-        Strict construction from a string, raise a TypeError if not
-        possible
-        """
-        if not isinstance(string, str):
-            raise TypeError(
-                f"'construct_from_string' expects a string, got {type(string)}"
-            )
-        if isinstance(string, str) and (
-            string.startswith("pint[") or string.startswith("Pint[")
-        ):
-            # do not parse string like U as pint[U]
-            # avoid tuple to be regarded as unit
-            try:
-                return cls(units=string)
-            except ValueError:
-                pass
-        raise TypeError(f"Cannot construct a 'PintType' from '{string}'")
-
     @classmethod
     def construct_from_quantity_string(cls, string):
         """
@@ -140,6 +66,17 @@ class PintType(ExtensionDtype):
         quantity = cls.ureg.Quantity(string)
         return cls(units=quantity.units)
 
+    def __eq__(self, other):
+        try:
+            other = PintType(other)
+        except (ValueError, errors.UndefinedUnitError):
+            return False
+        return self.units == other.units
+
+    def __hash__(self):
+        # make myself hashable
+        return hash(str(self))
+
     # def __unicode__(self):
     # return compat.text_type(self.name)
 
@@ -148,52 +85,9 @@ class PintType(ExtensionDtype):
         return str("pint[{units}]".format(units=self.units))
 
     @property
-    def na_value(self):
-        return self.ureg.Quantity(np.nan, self.units)
-
-    def __hash__(self):
-        # make myself hashable
-        return hash(str(self))
-
-    def __eq__(self, other):
-        try:
-            other = PintType(other)
-        except (ValueError, errors.UndefinedUnitError):
-            return False
-        return self.units == other.units
-
-    @classmethod
-    def is_dtype(cls, dtype):
-        """
-        Return a boolean if we if the passed type is an actual dtype that we
-        can match (via string or type)
-        """
-        if isinstance(dtype, str):
-            if dtype.startswith("pint[") or dtype.startswith("Pint["):
-                try:
-                    if cls._parse_dtype_strict(dtype) is not None:
-                        return True
-                    else:
-                        return False
-                except ValueError:
-                    return False
-            else:
-                return False
-        return super(PintType, cls).is_dtype(dtype)
-
-    @classmethod
-    def construct_array_type(cls):
-        return PintArray
-
-    def __repr__(self):
-        """
-        Return a string representation for this object.
-
-        Invoked by unicode(df) in py2 only. Yields a Unicode String in both
-        py2/py3.
-        """
-
-        return self.name
+    def _is_numeric(self):
+        # type: () -> bool
+        return True
 
     def _get_common_dtype(self, dtypes):
         """return the common dtype from list provided.
@@ -228,6 +122,112 @@ class PintType(ExtensionDtype):
             return PintType
         else:
             return None
+
+    def __new__(cls, units=None):
+        """
+        Parameters
+        ----------
+        units : Pint units or string
+        """
+
+        if isinstance(units, PintType):
+            return units
+
+        elif units is None:
+            # empty constructor for pickle compat
+            return object.__new__(cls)
+
+        if not isinstance(units, _Unit):
+            units = cls._parse_dtype_strict(units)
+            # ureg.unit returns a quantity with a magnitude of 1
+            # eg 1 mm. Initialising a quantity and taking its unit
+            # TODO: Seperate units from quantities in pint
+            # to simplify this bit
+            units = cls.ureg.Quantity(1, units).units
+
+        try:
+            # TODO: fix when Pint implements Callable typing
+            # TODO: wrap string into PintFormatStr class
+            return cls._cache["{:P}".format(units)]  # type: ignore
+        except KeyError:
+            u = object.__new__(cls)
+            u.units = units
+            cls._cache["{:P}".format(units)] = u  # type: ignore
+            return u
+
+    @classmethod
+    def construct_array_type(cls):
+        return PintArray
+
+    @classmethod
+    def construct_from_string(cls, string):
+        """
+        Strict construction from a string, raise a TypeError if not
+        possible
+        """
+        if not isinstance(string, str):
+            raise TypeError(
+                f"'construct_from_string' expects a string, got {type(string)}"
+            )
+        if isinstance(string, str) and (
+            string.startswith("pint[") or string.startswith("Pint[")
+        ):
+            # do not parse string like U as pint[U]
+            # avoid tuple to be regarded as unit
+            try:
+                return cls(units=string)
+            except ValueError:
+                pass
+        raise TypeError(f"Cannot construct a 'PintType' from '{string}'")
+
+    @classmethod
+    def _parse_dtype_strict(cls, units):
+        if isinstance(units, str):
+            if units.lower() == "pint[]":
+                units = "pint[dimensionless]"
+            if units.lower().startswith("pint["):
+                if not units[-1] == "]":
+                    raise ValueError("could not construct PintType")
+                m = cls._match.search(units)
+                if m is not None:
+                    units = m.group("units")
+            if units is not None:
+                return units
+
+        raise ValueError("could not construct PintType")
+
+    @classmethod
+    def is_dtype(cls, dtype):
+        """
+        Return a boolean if we if the passed type is an actual dtype that we
+        can match (via string or type)
+        """
+        if isinstance(dtype, str):
+            if dtype.startswith("pint[") or dtype.startswith("Pint["):
+                try:
+                    if cls._parse_dtype_strict(dtype) is not None:
+                        return True
+                    else:
+                        return False
+                except ValueError:
+                    return False
+            else:
+                return False
+        return super(PintType, cls).is_dtype(dtype)
+
+    @property
+    def na_value(self):
+        return self.ureg.Quantity(np.nan, self.units)
+
+    def __repr__(self):
+        """
+        Return a string representation for this object.
+
+        Invoked by unicode(df) in py2 only. Yields a Unicode String in both
+        py2/py3.
+        """
+
+        return self.name
 
 
 _NumpyEADtype = (
