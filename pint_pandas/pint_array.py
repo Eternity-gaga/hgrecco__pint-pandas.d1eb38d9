@@ -665,14 +665,16 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return cls(values, dtype=original.dtype)
 
     def _values_for_factorize(self):
-        # factorize can now handle differentiating various types of null values.
-        # These can only occur when the array has object dtype.
-        # However, for backwards compatibility we only use the null for the
-        # provided dtype. This may be revisited in the future, see GH#48476.
-        arr = self._data
-        if arr.dtype.kind == "O":
-            return np.array(arr, copy=False), self.dtype.na_value
-        return arr._values_for_factorize()
+        """Return the values and NA value to use for factorization.
+    
+        Returns
+        -------
+        values : ndarray
+            The magnitudes of the quantities to be factorized.
+        na_value : object
+            The NA value to use (a Quantity with NaN magnitude).
+        """
+        return self._data, self.dtype.na_value
 
     def value_counts(self, dropna=True):
         """
