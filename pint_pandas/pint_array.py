@@ -255,12 +255,33 @@ dtypeunmap = {v: k for k, v in ddtypemap.items()}
 
 
 def convert_np_inputs(inputs):
-    if isinstance(inputs, tuple):
-        return tuple(x.quantity if isinstance(x, PintArray) else x for x in inputs)
-    if isinstance(inputs, dict):
-        return {
-            item: (x.quantity if isinstance(x, PintArray) else x) for item, x in inputs
-        }
+    """Convert numpy inputs to pint quantities for ufunc operations.
+    
+    Parameters
+    ----------
+    inputs : tuple
+        Input values to be converted, which may include numpy arrays,
+        numbers, or pint quantities.
+        
+    Returns
+    -------
+    tuple
+        New tuple with numpy arrays and numbers converted to pint quantities,
+        using units from any PintArray objects in the inputs.
+    """
+    converted = []
+    for x in inputs:
+        if isinstance(x, (np.ndarray, numbers.Number)):
+            # Find first PintArray in inputs to get units
+            units = None
+            for y in inputs:
+                if isinstance(y, PintArray):
+                    units = y.units
+                    break
+            if units is not None:
+                x = PintArray._Q(x, units)
+        converted.append(x)
+    return tuple(converted)
 
 
 class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
