@@ -95,8 +95,6 @@ class PintType(ExtensionDtype):
             if units.lower() == "pint[]":
                 units = "pint[dimensionless]"
             if units.lower().startswith("pint["):
-                if not units[-1] == "]":
-                    raise ValueError("could not construct PintType")
                 m = cls._match.search(units)
                 if m is not None:
                     units = m.group("units")
