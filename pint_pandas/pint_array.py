@@ -867,8 +867,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
     def __array__(self, dtype=None, copy=False):
         if dtype is None or is_object_dtype(dtype):
             return self._to_array_of_quantity(copy=copy)
-        if is_string_dtype(dtype):
-            return np.array([str(x) for x in self.quantity], dtype=str)
         return np.array(self._data, dtype=dtype)
 
     def _to_array_of_quantity(self, copy=False):
