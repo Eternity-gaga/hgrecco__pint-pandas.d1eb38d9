@@ -1218,7 +1218,6 @@ class DelegatedScalarProperty(DelegatedProperty):
 
 class DelegatedMethod(Delegated):
     def __get__(self, obj, type=None):
-        index = object.__getattribute__(obj, "_index")
         name = object.__getattribute__(obj, "_name")
         method = getattr(object.__getattribute__(obj, "quantity"), self.name)
 
@@ -1226,7 +1225,7 @@ class DelegatedMethod(Delegated):
             result = method(*args, **kwargs)
             if self.to_series:
                 if isinstance(result, _Quantity):
-                    result = PintArray.from_1darray_quantity(result)
+                    pass
                 result = Series(result, index, name=name)
             return result
 
