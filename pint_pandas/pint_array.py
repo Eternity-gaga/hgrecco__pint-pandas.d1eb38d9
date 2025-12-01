@@ -819,10 +819,10 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     and len(param) > 0
                     and isinstance(param[0], _Quantity)
                 ):
+                    return param
+                else:
                     units = param[0].units
                     return type(param[0])([p.m_as(units) for p in param], units)
-                else:
-                    return param
 
             if isinstance(other, (Series, DataFrame, Index)):
                 return NotImplemented
