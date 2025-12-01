@@ -169,17 +169,19 @@ class PintType(ExtensionDtype):
         can match (via string or type)
         """
         if isinstance(dtype, str):
-            if dtype.startswith("pint[") or dtype.startswith("Pint["):
-                try:
-                    if cls._parse_dtype_strict(dtype) is not None:
-                        return True
-                    else:
-                        return False
-                except ValueError:
+            if dtype.lower() == "pint[]":
+                dtype = "pint[dimensionless]"
+            if dtype.lower().startswith("pint["):
+                if not dtype[-1] == "]":
                     return False
-            else:
-                return False
-        return super(PintType, cls).is_dtype(dtype)
+                m = cls._match.search(dtype)
+                if m is not None:
+                    return True
+        elif dtype is cls:
+            return True
+        elif isinstance(dtype, PintType):
+            return True
+        return False
 
     @classmethod
     def construct_array_type(cls):
