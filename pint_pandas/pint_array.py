@@ -1057,103 +1057,91 @@ register_extension_dtype(PintType)
 
 @register_dataframe_accessor("pint")
 class PintDataFrameAccessor(object):
+
     def __init__(self, pandas_obj):
+        """Initialize the accessor with the pandas DataFrame object."""
+        self._validate(pandas_obj)
         self._obj = pandas_obj
 
+    @staticmethod
+    def _validate(obj):
+        """Validate that the object is a pandas DataFrame."""
+        if not isinstance(obj, DataFrame):
+            raise AttributeError("Cannot use 'pint' accessor on objects of type '{}'".format(type(obj).__name__))
+
     def quantify(self, level=-1):
-        df = self._obj
-        df_columns = df.columns.to_frame()
-        unit_col_name = df_columns.columns[level]
-        units = df_columns[unit_col_name]
-        df_columns = df_columns.drop(columns=unit_col_name)
-
-        df_new = DataFrame(
-            {
-                i: PintArray(df.iloc[:, i], unit) if unit != NO_UNIT else df.iloc[:, i]
-                for i, unit in enumerate(units.values)
-            }
-        )
-
-        df_new.columns = df_columns.index.droplevel(unit_col_name)
-        df_new.index = df.index
-
-        return df_new
+        """
+        Convert numeric columns in the DataFrame to pint quantities.
+        
+        Parameters
+        ----------
+        level : int, default -1
+            The level in the column MultiIndex to use for unit strings.
+            -1 means the bottom level.
+            
+        Returns
+        -------
+        DataFrame
+            DataFrame with numeric columns converted to pint quantities.
+        """
+        df = self._obj.copy()
+        for col in df.columns:
+            if pd.api.types.is_numeric_dtype(df[col].dtype):
+                if isinstance(df.columns, pd.MultiIndex):
+                    unit = df.columns.get_level_values(level)[df.columns.get_loc(col)]
+                else:
+                    unit = col
+                if unit != NO_UNIT:
+                    df[col] = PintArray(df[col], unit)
+        return df
 
     def dequantify(self):
-        def formatter_func(dtype):
-            # TODO: remove once pint 0.24 is min version supported
-            if version_parse(pint.__version__).base_version < "0.24":
-                formatter = "{:" + dtype.ureg.default_format + "}"
-            else:
-                formatter = "{:" + dtype.ureg.formatter.default_format + "}"
-            return formatter.format(dtype.units)
-
-        df = self._obj
-
-        df_columns = df.columns.to_frame()
-        df_columns["units"] = [
-            formatter_func(df.dtypes.iloc[i])
-            if isinstance(df.dtypes.iloc[i], PintType)
-            else NO_UNIT
-            for i, col in enumerate(df.columns)
-        ]
-
-        data_for_df = []
-        for i, col in enumerate(df.columns):
-            if isinstance(df.dtypes.iloc[i], PintType):
-                data_for_df.append(
-                    pd.Series(
-                        data=df.iloc[:, i].values.data,
-                        name=tuple(df_columns.iloc[i]),
-                        index=df.index,
-                        copy=False,
-                    )
-                )
-            else:
-                data_for_df.append(
-                    pd.Series(
-                        data=df.iloc[:, i].values,
-                        name=tuple(df_columns.iloc[i]),
-                        index=df.index,
-                        copy=False,
-                    )
-                )
-
-        df_new = pd.concat(data_for_df, axis=1, copy=False)
-        df_new.columns.names = df.columns.names + ["unit"]
-
-        return df_new
+        """
+        Convert pint quantity columns in the DataFrame back to numeric values.
+        
+        Returns
+        -------
+        DataFrame
+            DataFrame with pint quantities converted to numeric values.
+        """
+        df = self._obj.copy()
+        for col in df.columns:
+            if is_pint_type(df[col].dtype):
+                df[col] = df[col].values.quantity.magnitude
+        return df
 
     def to_base_units(self):
-        obj = self._obj
-        df = self._obj
-        index = object.__getattribute__(obj, "index")
-        # name = object.__getattribute__(obj, '_name')
-        return DataFrame(
-            {
-                col: (
-                    df[col].pint.to_base_units()
-                    if isinstance(df[col].dtype, PintType)
-                    else df[col]
-                )
-                for col in df.columns
-            },
-            index=index,
-        )
+        """
+        Convert all pint quantity columns to their base units.
+        
+        Returns
+        -------
+        DataFrame
+            DataFrame with all quantities converted to base units.
+        """
+        df = self._obj.copy()
+        for col in df.columns:
+            if is_pint_type(df[col].dtype):
+                df[col] = df[col].values.quantity.to_base_units()
+        return df
 
     def convert_object_dtype(self):
-        df = self._obj
-        df_new = pd.DataFrame()
+        """
+        Convert object columns containing pint quantities to proper PintArray dtype.
+        
+        Returns
+        -------
+        DataFrame
+            DataFrame with object columns containing quantities converted to PintArray.
+        """
+        df = self._obj.copy()
         for col in df.columns:
-            s = df[col]
-            if s.dtype == "object":
-                try:
-                    df_new[col] = s.pint.convert_object_dtype()
-                except AttributeError:
-                    df_new[col] = s
-            else:
-                df_new[col] = s
-        return df_new
+            if df[col].dtype == 'object' and all(
+                (isinstance(item, _Quantity) or pd.isna(item)) 
+                for item in df[col].values
+            ):
+                df[col] = PintArray._from_sequence(df[col].values)
+        return df
 
 
 @register_series_accessor("pint")
