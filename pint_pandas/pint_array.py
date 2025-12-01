@@ -1282,10 +1282,6 @@ for attr in [
 
 def is_pint_type(obj):
     t = getattr(obj, "dtype", obj)
-    try:
-        return isinstance(t, PintType) or issubclass(t, PintType)
-    except Exception:
-        return False
 
 
 try:
