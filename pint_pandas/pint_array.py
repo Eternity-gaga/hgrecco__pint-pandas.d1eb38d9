@@ -426,14 +426,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                 value = value[0]
 
         key = check_array_indexer(self, key)
-        # Filter out invalid values for our array type(s)
-        try:
-            self._data[key] = value
-        except IndexError as e:
-            msg = "Mask is wrong length. {}".format(e)
-            raise IndexError(msg)
-        except TypeError as e:
-            raise ValueError(e)
 
     def _formatter(self, boxed=False):
         """Formatting function for scalar values.
