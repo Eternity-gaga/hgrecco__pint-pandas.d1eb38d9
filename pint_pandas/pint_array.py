@@ -40,21 +40,16 @@ class PintType(ExtensionDtype):
     """
     A Pint duck-typed class, suitable for holding a quantity (with unit specified) dtype.
     """
-
     type = _Quantity
-    # kind = 'O'
-    # str = '|O08'
-    # base = np.dtype('O')
-    # num = 102
-    units: Optional[_Unit] = None  # Filled in by `construct_from_..._string`
-    _metadata = ("units",)
-    _match = re.compile(r"(P|p)int\[(?P<units>.+)\]")
-    _cache = {}  # type: ignore
+    units: Optional[_Unit] = None
+    _metadata = 'units',
+    _match = re.compile('(P|p)int\\[(?P<units>.+)\\]')
+    _cache = {}
     ureg = pint.get_application_registry()
 
     @property
     def _is_numeric(self):
-        # type: () -> bool
+        """Return whether the dtype is numeric"""
         return True
 
     def __new__(cls, units=None):
@@ -63,47 +58,40 @@ class PintType(ExtensionDtype):
         ----------
         units : Pint units or string
         """
-
         if isinstance(units, PintType):
             return units
 
-        elif units is None:
-            # empty constructor for pickle compat
-            return object.__new__(cls)
+        if units is None:
+            raise TypeError("Cannot construct PintType without units")
 
-        if not isinstance(units, _Unit):
+        if isinstance(units, str):
+            if units in cls._cache:
+                return cls._cache[units]
             units = cls._parse_dtype_strict(units)
-            # ureg.unit returns a quantity with a magnitude of 1
-            # eg 1 mm. Initialising a quantity and taking its unit
-            # TODO: Seperate units from quantities in pint
-            # to simplify this bit
-            units = cls.ureg.Quantity(1, units).units
 
-        try:
-            # TODO: fix when Pint implements Callable typing
-            # TODO: wrap string into PintFormatStr class
-            return cls._cache["{:P}".format(units)]  # type: ignore
-        except KeyError:
-            u = object.__new__(cls)
-            u.units = units
-            cls._cache["{:P}".format(units)] = u  # type: ignore
-            return u
+        elif isinstance(units, _Unit):
+            units = str(units)
+            if units in cls._cache:
+                return cls._cache[units]
+        else:
+            raise TypeError(f"Expected str or Unit, got {type(units)}")
+
+        obj = super().__new__(cls)
+        obj.units = cls.ureg.Unit(units)
+        cls._cache[units] = obj
+        return obj
 
     @classmethod
     def _parse_dtype_strict(cls, units):
-        if isinstance(units, str):
-            if units.lower() == "pint[]":
-                units = "pint[dimensionless]"
-            if units.lower().startswith("pint["):
-                if not units[-1] == "]":
-                    raise ValueError("could not construct PintType")
-                m = cls._match.search(units)
-                if m is not None:
-                    units = m.group("units")
-            if units is not None:
-                return units
+        """Parse dtype string and return units"""
+        if not isinstance(units, str):
+            raise TypeError(f"Expected str, got {type(units)}")
 
-        raise ValueError("could not construct PintType")
+        match = cls._match.match(units)
+        if match:
+            return match.group('units')
+        else:
+            raise TypeError(f"Cannot construct PintType from '{units}'")
 
     @classmethod
     def construct_from_string(cls, string):
@@ -112,19 +100,15 @@ class PintType(ExtensionDtype):
         possible
         """
         if not isinstance(string, str):
-            raise TypeError(
-                f"'construct_from_string' expects a string, got {type(string)}"
-            )
-        if isinstance(string, str) and (
-            string.startswith("pint[") or string.startswith("Pint[")
-        ):
-            # do not parse string like U as pint[U]
-            # avoid tuple to be regarded as unit
-            try:
-                return cls(units=string)
-            except ValueError:
-                pass
-        raise TypeError(f"Cannot construct a 'PintType' from '{string}'")
+            raise TypeError(f"Expected str, got {type(string)}")
+
+        if string == 'pint' or string == 'Pint':
+            raise TypeError("Cannot construct PintType without units")
+
+        try:
+            return cls(string)
+        except (ValueError, errors.UndefinedUnitError) as e:
+            raise TypeError(f"Cannot construct PintType from '{string}'") from e
 
     @classmethod
     def construct_from_quantity_string(cls, string):
@@ -132,34 +116,37 @@ class PintType(ExtensionDtype):
         Strict construction from a string, raise a TypeError if not
         possible
         """
-        if not isinstance(string, str):
-            raise TypeError(
-                f"'construct_from_quantity_string' expects a string, got {type(string)}"
-            )
-
-        quantity = cls.ureg.Quantity(string)
-        return cls(units=quantity.units)
-
-    # def __unicode__(self):
-    # return compat.text_type(self.name)
+        try:
+            quantity = cls.ureg.Quantity(string)
+            return cls(quantity.units)
+        except (ValueError, errors.UndefinedUnitError) as e:
+            raise TypeError(f"Cannot construct PintType from '{string}'") from e
 
     @property
     def name(self):
-        return str("pint[{units}]".format(units=self.units))
+        """Return string representation of the dtype"""
+        return f"pint[{self.units}]"
 
     @property
     def na_value(self):
-        return self.ureg.Quantity(np.nan, self.units)
+        """Return NA value for this dtype"""
+        return self.type(np.nan, self.units)
 
     def __hash__(self):
-        # make myself hashable
+        """Return hash of this dtype"""
         return hash(str(self))
 
     def __eq__(self, other):
-        try:
-            other = PintType(other)
-        except (ValueError, errors.UndefinedUnitError):
+        """Check equality with another dtype"""
+        if isinstance(other, str):
+            try:
+                other = self.construct_from_string(other)
+            except TypeError:
+                return False
+
+        if not isinstance(other, PintType):
             return False
+
         return self.units == other.units
 
     @classmethod
@@ -169,65 +156,36 @@ class PintType(ExtensionDtype):
         can match (via string or type)
         """
         if isinstance(dtype, str):
-            if dtype.startswith("pint[") or dtype.startswith("Pint["):
-                try:
-                    if cls._parse_dtype_strict(dtype) is not None:
-                        return True
-                    else:
-                        return False
-                except ValueError:
-                    return False
-            else:
+            try:
+                cls.construct_from_string(dtype)
+                return True
+            except TypeError:
                 return False
-        return super(PintType, cls).is_dtype(dtype)
+        return super().is_dtype(dtype)
 
     @classmethod
     def construct_array_type(cls):
+        """Return the array type associated with this dtype"""
         return PintArray
 
     def __repr__(self):
         """
         Return a string representation for this object.
-
-        Invoked by unicode(df) in py2 only. Yields a Unicode String in both
-        py2/py3.
         """
-
         return self.name
 
     def _get_common_dtype(self, dtypes):
-        """return the common dtype from list provided.
-
-        If this function is called this means at least on of the ``dtypes``
-        list is a ``PintType``
-
-        In order to be able to perform operation on ``PintType``
-        with scalars, mix of ``PintType`` and numeric values are allowed.
-        But all ``PintType`` elements must be compatible.
-
-
-        Parameters
-        ----------
-        dtypes (list): list of dtypes in which common is requested
-
-        Returns
-        -------
-        returns self for acceptable cases or None otherwise
-        """
-        # Return self (PintType with same units) if possible
-        if all(
-            isinstance(dtype, PintType) and dtype.units == self.units
-            for dtype in dtypes
-        ):
-            return self
-        # Otherwise return PintType with undefined units
-        elif all(
-            isinstance(dtype, PintType) or pd.api.types.is_numeric_dtype(dtype)
-            for dtype in dtypes
-        ):
-            return PintType
-        else:
+        """return the common dtype from list provided."""
+        pint_dtypes = [d for d in dtypes if isinstance(d, PintType)]
+        if not pint_dtypes:
             return None
+
+        first = pint_dtypes[0]
+        for other in pint_dtypes[1:]:
+            if not first.units.is_compatible_with(other.units):
+                return None
+
+        return first
 
 
 _NumpyEADtype = (
