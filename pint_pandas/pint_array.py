@@ -799,53 +799,28 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         """
 
         def _binop(self, other):
-            def validate_length(obj1, obj2):
-                # validates length
-                # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
-                try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
-                except TypeError:
-                    pass
-
-            def convert_values(param):
-                # convert to a quantity or listlike
-                if isinstance(param, cls):
-                    return param.quantity
-                elif isinstance(param, (_Quantity, _Unit)):
-                    return param
-                elif (
-                    is_list_like(param)
-                    and len(param) > 0
-                    and isinstance(param[0], _Quantity)
-                ):
-                    units = param[0].units
-                    return type(param[0])([p.m_as(units) for p in param], units)
+            """TODO: Implement this function"""
+            if isinstance(other, (PintArray, _Quantity)):
+                if isinstance(other, PintArray):
+                    other_units = other.units
+                    other_magnitude = other._data
                 else:
-                    return param
-
-            if isinstance(other, (Series, DataFrame, Index)):
-                return NotImplemented
-            lvalues = self.quantity
-            validate_length(lvalues, other)
-            rvalues = convert_values(other)
-            # If the operator is not defined for the underlying objects,
-            # a TypeError should be raised
-            res = op(lvalues, rvalues)
-
-            if op.__name__ == "divmod":
-                return (
-                    cls.from_1darray_quantity(res[0]),
-                    cls.from_1darray_quantity(res[1]),
-                )
-
-            if coerce_to_dtype:
+                    other_units = other.units
+                    other_magnitude = other.magnitude
+            
                 try:
-                    res = cls.from_1darray_quantity(res)
-                except TypeError:
-                    pass
-
-            return res
+                    # Convert other to same units
+                    converted = self._Q(other_magnitude, other_units).to(self.units).magnitude
+                    result = op(self._data, converted)
+                    return PintArray(result, dtype=self._dtype)
+                except (AttributeError, pint.DimensionalityError):
+                    return NotImplemented
+            elif isinstance(other, (numbers.Number, np.ndarray)):
+                # For numbers and numpy arrays, operate directly on magnitudes
+                result = op(self._data, other)
+                return PintArray(result, dtype=self._dtype)
+            else:
+                return NotImplemented
 
         op_name = f"__{op}__"
         return set_function_name(_binop, op_name, cls)
