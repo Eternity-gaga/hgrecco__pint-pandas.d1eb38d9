@@ -1080,25 +1080,8 @@ class PintDataFrameAccessor(object):
         return df_new
 
     def dequantify(self):
-        def formatter_func(dtype):
-            # TODO: remove once pint 0.24 is min version supported
-            if version_parse(pint.__version__).base_version < "0.24":
-                formatter = "{:" + dtype.ureg.default_format + "}"
-            else:
-                formatter = "{:" + dtype.ureg.formatter.default_format + "}"
-            return formatter.format(dtype.units)
 
-        df = self._obj
-
-        df_columns = df.columns.to_frame()
-        df_columns["units"] = [
-            formatter_func(df.dtypes.iloc[i])
-            if isinstance(df.dtypes.iloc[i], PintType)
-            else NO_UNIT
-            for i, col in enumerate(df.columns)
-        ]
-
-        data_for_df = []
+        df_new = pd.concat(data_for_df, axis=1, copy=False)
         for i, col in enumerate(df.columns):
             if isinstance(df.dtypes.iloc[i], PintType):
                 data_for_df.append(
@@ -1119,10 +1102,27 @@ class PintDataFrameAccessor(object):
                     )
                 )
 
-        df_new = pd.concat(data_for_df, axis=1, copy=False)
-        df_new.columns.names = df.columns.names + ["unit"]
+        df_columns = df.columns.to_frame()
+        df_columns["units"] = [
+            formatter_func(df.dtypes.iloc[i])
+            if isinstance(df.dtypes.iloc[i], PintType)
+            else NO_UNIT
+            for i, col in enumerate(df.columns)
+        ]
 
         return df_new
+
+        data_for_df = []
+        def formatter_func(dtype):
+            # TODO: remove once pint 0.24 is min version supported
+            if version_parse(pint.__version__).base_version < "0.24":
+                formatter = "{:" + dtype.ureg.default_format + "}"
+            else:
+                formatter = "{:" + dtype.ureg.formatter.default_format + "}"
+            return formatter.format(dtype.units)
+
+        df = self._obj
+        df_new.columns.names = df.columns.names + ["unit"]
 
     def to_base_units(self):
         obj = self._obj
