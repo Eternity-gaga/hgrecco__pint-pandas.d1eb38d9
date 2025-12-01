@@ -1142,18 +1142,36 @@ class PintDataFrameAccessor(object):
         )
 
     def convert_object_dtype(self):
+        """Convert object dtype columns containing pint Quantity objects to PintArray.
+    
+        Scans through object dtype columns in the DataFrame and converts those containing
+        pint Quantity objects to proper PintArray columns with appropriate units.
+    
+        Returns
+        -------
+        DataFrame
+            New DataFrame with converted columns
+        """
         df = self._obj
-        df_new = pd.DataFrame()
+        new_data = {}
+    
         for col in df.columns:
-            s = df[col]
-            if s.dtype == "object":
-                try:
-                    df_new[col] = s.pint.convert_object_dtype()
-                except AttributeError:
-                    df_new[col] = s
+            if is_object_dtype(df[col].dtype):
+                # Check if column contains pint Quantity objects
+                has_quantities = any(
+                    isinstance(x, _Quantity) and not pd.isna(x)
+                    for x in df[col].values
+                    if x is not None
+                )
+                if has_quantities:
+                    # Convert to PintArray
+                    new_data[col] = PintArray._from_sequence(df[col].values)
+                else:
+                    new_data[col] = df[col]
             else:
-                df_new[col] = s
-        return df_new
+                new_data[col] = df[col]
+    
+        return DataFrame(new_data, index=df.index)
 
 
 @register_series_accessor("pint")
