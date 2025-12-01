@@ -118,12 +118,7 @@ class PintType(ExtensionDtype):
         if isinstance(string, str) and (
             string.startswith("pint[") or string.startswith("Pint[")
         ):
-            # do not parse string like U as pint[U]
-            # avoid tuple to be regarded as unit
-            try:
-                return cls(units=string)
-            except ValueError:
-                pass
+            pass
         raise TypeError(f"Cannot construct a 'PintType' from '{string}'")
 
     @classmethod
