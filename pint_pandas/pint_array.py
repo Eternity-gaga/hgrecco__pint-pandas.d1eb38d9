@@ -459,25 +459,17 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             when ``boxed=False`` and :func:`str` is used when
             ``boxed=True``.
         """
-        # TODO: remove this once 0.24 is min pint version
-        if version_parse(pint.__version__).base_version < "0.24":
-            float_format = pint.formatting.remove_custom_flags(
-                self.dtype.ureg.default_format
-            )
+        if boxed:
+            def formatter(x):
+                if pd.isna(x):
+                    return str(x)
+                return str(self._Q(x, self._dtype.units))
         else:
-            float_format = pint.formatting.remove_custom_flags(
-                self.dtype.ureg.formatter.default_format
-            )
-
-        def formatting_function(quantity):
-            if isinstance(quantity.magnitude, float):
-                return "{:{float_format}}".format(
-                    quantity.magnitude, float_format=float_format
-                )
-            else:
-                return str(quantity.magnitude)
-
-        return formatting_function
+            def formatter(x):
+                if pd.isna(x):
+                    return str(x)
+                return repr(self._Q(x, self._dtype.units))
+        return formatter
 
     def isna(self):
         # type: () -> np.ndarray
