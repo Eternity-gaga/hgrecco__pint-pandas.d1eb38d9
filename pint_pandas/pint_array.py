@@ -465,9 +465,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                 self.dtype.ureg.default_format
             )
         else:
-            float_format = pint.formatting.remove_custom_flags(
-                self.dtype.ureg.formatter.default_format
-            )
+            pass
 
         def formatting_function(quantity):
             if isinstance(quantity.magnitude, float):
