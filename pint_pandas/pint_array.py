@@ -1159,14 +1159,24 @@ class PintDataFrameAccessor(object):
 @register_series_accessor("pint")
 class PintSeriesAccessor(object):
     def __init__(self, pandas_obj):
-        if self._is_object_dtype_and_quantity(pandas_obj):
-            self.pandas_obj = pandas_obj
-        else:
-            self._validate(pandas_obj)
-            self.pandas_obj = pandas_obj
-            self.quantity = pandas_obj.values.quantity
-            self._index = pandas_obj.index
-            self._name = pandas_obj.name
+        """Initialize the PintSeriesAccessor.
+    
+        Parameters
+        ----------
+        pandas_obj : pandas.Series
+            The Series to be accessed. Must be either:
+            - Of PintType dtype, or
+            - An object dtype containing pint.Quantity objects
+        """
+        self._obj = pandas_obj
+        self.pandas_obj = pandas_obj  # for backward compatibility
+    
+        # Validate the dtype
+        if not (is_pint_type(pandas_obj) or self._is_object_dtype_and_quantity(pandas_obj)):
+            raise AttributeError(
+                "Cannot use 'pint' accessor on objects of "
+                f"dtype '{pandas_obj.dtype}'."
+            )
 
     @staticmethod
     def _validate(obj):
