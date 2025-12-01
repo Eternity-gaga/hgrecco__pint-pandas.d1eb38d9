@@ -752,7 +752,17 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @property
     def nbytes(self):
-        return self._data.nbytes
+        """Return the number of bytes consumed by this array.
+    
+        Returns
+        -------
+        int
+            Total bytes consumed including data and units.
+        """
+        data_bytes = getattr(self._data, 'nbytes', 
+                            len(self._data) * np.dtype(self._data.dtype).itemsize)
+        units_bytes = len(str(self._dtype.units)) * 4  # Approximate bytes for string
+        return data_bytes + units_bytes
 
     # The _can_hold_na attribute is set to True so that pandas internals
     # will use the ExtensionDtype.na_value as the NA value in operations
