@@ -727,10 +727,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
     def __contains__(self, item) -> Union[bool, np.bool_]:
         if not isinstance(item, _Quantity):
             return False
-        elif pd.isna(item.magnitude):
-            return cast(np.ndarray, self.isna()).any()
-        else:
-            return super().__contains__(item)
 
     @property
     def data(self):
