@@ -214,20 +214,20 @@ class PintType(ExtensionDtype):
         -------
         returns self for acceptable cases or None otherwise
         """
-        # Return self (PintType with same units) if possible
-        if all(
-            isinstance(dtype, PintType) and dtype.units == self.units
-            for dtype in dtypes
-        ):
-            return self
-        # Otherwise return PintType with undefined units
-        elif all(
-            isinstance(dtype, PintType) or pd.api.types.is_numeric_dtype(dtype)
-            for dtype in dtypes
-        ):
-            return PintType
-        else:
-            return None
+        for dtype in dtypes:
+            if isinstance(dtype, PintType):
+                try:
+                    # Check if units are compatible
+                    if not (dtype == self):
+                        return None
+                except (ValueError, errors.UndefinedUnitError):
+                    return None
+            elif not isinstance(dtype, (np.dtype, type)) or not (
+                np.issubdtype(dtype, np.number) or dtype is np.dtype("object")
+            ):
+                # Not a numeric or object dtype
+                return None
+        return self
 
 
 _NumpyEADtype = (
