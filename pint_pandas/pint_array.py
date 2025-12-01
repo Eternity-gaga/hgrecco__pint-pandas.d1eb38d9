@@ -1061,23 +1061,44 @@ class PintDataFrameAccessor(object):
         self._obj = pandas_obj
 
     def quantify(self, level=-1):
+        """Convert numeric columns in a DataFrame to PintArray columns using units from the column MultiIndex.
+    
+        Parameters
+        ----------
+        level : int, default -1
+            The level in the column MultiIndex that contains the unit strings.
+        
+        Returns
+        -------
+        DataFrame
+            A new DataFrame with columns converted to PintArrays where units were specified.
+        """
         df = self._obj
-        df_columns = df.columns.to_frame()
-        unit_col_name = df_columns.columns[level]
-        units = df_columns[unit_col_name]
-        df_columns = df_columns.drop(columns=unit_col_name)
-
-        df_new = DataFrame(
-            {
-                i: PintArray(df.iloc[:, i], unit) if unit != NO_UNIT else df.iloc[:, i]
-                for i, unit in enumerate(units.values)
-            }
-        )
-
-        df_new.columns = df_columns.index.droplevel(unit_col_name)
-        df_new.index = df.index
-
-        return df_new
+        if not isinstance(df.columns, pd.MultiIndex):
+            raise ValueError("DataFrame columns must be a MultiIndex to quantify")
+    
+        # Get units from the specified level
+        units = df.columns.get_level_values(level)
+    
+        # Create new columns with PintArrays where units are specified
+        new_columns = {}
+        for col, unit in zip(df.columns, units):
+            if unit == NO_UNIT:
+                new_columns[col] = df[col]
+            else:
+                try:
+                    new_columns[col] = PintArray(df[col], unit)
+                except (ValueError, errors.UndefinedUnitError) as e:
+                    raise ValueError(f"Invalid unit '{unit}' for column {col}") from e
+    
+        # Create new DataFrame with same index but new columns
+        quantified_df = pd.DataFrame(new_columns, index=df.index)
+    
+        # Drop the units level from the columns if it's not the only level
+        if len(df.columns.levels) > 1:
+            quantified_df.columns = quantified_df.columns.droplevel(level)
+    
+        return quantified_df
 
     def dequantify(self):
         def formatter_func(dtype):
