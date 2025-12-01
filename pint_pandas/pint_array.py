@@ -168,17 +168,6 @@ class PintType(ExtensionDtype):
         Return a boolean if we if the passed type is an actual dtype that we
         can match (via string or type)
         """
-        if isinstance(dtype, str):
-            if dtype.startswith("pint[") or dtype.startswith("Pint["):
-                try:
-                    if cls._parse_dtype_strict(dtype) is not None:
-                        return True
-                    else:
-                        return False
-                except ValueError:
-                    return False
-            else:
-                return False
         return super(PintType, cls).is_dtype(dtype)
 
     @classmethod
