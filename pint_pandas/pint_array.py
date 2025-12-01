@@ -747,7 +747,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                 # In that case, the returned quantity will have dtype=O, which is less useful.
                 pass
         if hasattr(data, "to_numpy"):
-            data = data.to_numpy()
+            pass
         return data
 
     @property
