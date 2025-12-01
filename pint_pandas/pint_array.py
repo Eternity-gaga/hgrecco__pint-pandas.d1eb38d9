@@ -797,58 +797,37 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         for addition, that will be based on the operator implementation
         of the underlying elements of the ExtensionArray
         """
-
-        def _binop(self, other):
-            def validate_length(obj1, obj2):
-                # validates length
-                # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
-                try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
-                except TypeError:
-                    pass
-
-            def convert_values(param):
-                # convert to a quantity or listlike
-                if isinstance(param, cls):
-                    return param.quantity
-                elif isinstance(param, (_Quantity, _Unit)):
-                    return param
-                elif (
-                    is_list_like(param)
-                    and len(param) > 0
-                    and isinstance(param[0], _Quantity)
-                ):
-                    units = param[0].units
-                    return type(param[0])([p.m_as(units) for p in param], units)
+        def method(self, other):
+            if isinstance(other, (PintArray, _Quantity)):
+                if isinstance(other, PintArray):
+                    other_units = other.units
+                    other_magnitude = other._data
                 else:
-                    return param
+                    other_units = other.units
+                    other_magnitude = other.magnitude
 
-            if isinstance(other, (Series, DataFrame, Index)):
-                return NotImplemented
-            lvalues = self.quantity
-            validate_length(lvalues, other)
-            rvalues = convert_values(other)
-            # If the operator is not defined for the underlying objects,
-            # a TypeError should be raised
-            res = op(lvalues, rvalues)
-
-            if op.__name__ == "divmod":
-                return (
-                    cls.from_1darray_quantity(res[0]),
-                    cls.from_1darray_quantity(res[1]),
-                )
-
-            if coerce_to_dtype:
                 try:
-                    res = cls.from_1darray_quantity(res)
-                except TypeError:
+                    # Convert other to same units if possible
+                    if other_units != self.units:
+                        if isinstance(other, PintArray):
+                            other = other.quantity.to(self.units).magnitude
+                        else:
+                            other = other.to(self.units).magnitude
+                    else:
+                        other = other_magnitude
+                except (AttributeError, pint.DimensionalityError):
+                    # If units are incompatible, let the operation fail naturally
                     pass
 
-            return res
+            result = op(self._data, other)
+        
+            if coerce_to_dtype and not isinstance(result, (bool, np.bool_)):
+                if isinstance(result, pd.core.arrays.numeric.NumericArray):
+                    result = result.to_numpy()
+                return cls(result, dtype=self._dtype)
+            return result
 
-        op_name = f"__{op}__"
-        return set_function_name(_binop, op_name, cls)
+        return method
 
     @classmethod
     def _create_arithmetic_method(cls, op):
