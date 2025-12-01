@@ -580,25 +580,17 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         Examples
         --------
         """
-        from pandas.core.algorithms import take
-        from pandas.api.types import is_scalar
+        if allow_fill:
+            if fill_value is None:
+                fill_value = self.dtype.na_value
+            elif isinstance(fill_value, _Quantity):
+                fill_value = fill_value.to(self.units).magnitude
+            elif not pd.isna(fill_value):
+                # Only convert non-NA values
+                fill_value = self._Q(fill_value, self.units).magnitude
 
-        data = self._data
-        if allow_fill and fill_value is None:
-            fill_value = self.dtype.na_value
-        if isinstance(fill_value, _Quantity):
-            fill_value = fill_value.to(self.units).magnitude
-            if not is_scalar(fill_value) and not fill_value.ndim:
-                # deal with Issue #165; for unit registries with force_ndarray_like = True,
-                # magnitude is in fact an array scalar, which will get rejected by pandas.
-                fill_value = fill_value[()]
-
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            # Turn off warning that PandasArray is deprecated for ``take``
-            result = take(data, indices, fill_value=fill_value, allow_fill=allow_fill)
-
-        return PintArray(result, dtype=self.dtype)
+        taken_data = self._data.take(indices, allow_fill=allow_fill, fill_value=fill_value)
+        return type(self)(taken_data, dtype=self.dtype)
 
     def copy(self, deep=False):
         data = self._data
