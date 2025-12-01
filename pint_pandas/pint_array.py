@@ -53,8 +53,9 @@ class PintType(ExtensionDtype):
     ureg = pint.get_application_registry()
 
     @property
+    @property
     def _is_numeric(self):
-        # type: () -> bool
+        """Returns True as Pint quantities are numeric values with units"""
         return True
 
     def __new__(cls, units=None):
