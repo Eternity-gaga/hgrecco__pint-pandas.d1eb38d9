@@ -1010,23 +1010,12 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         if name not in functions:
             raise TypeError(f"cannot perform {name} with type {self.dtype}")
 
-        if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._reduce(  # type: ignore
-                    name, skipna=skipna, keepdims=keepdims, **kwds
-                )
-            except NotImplementedError:
-                result = cast(_Quantity, functions[name](self.numpy_data, **kwds))
-
         if name in {"all", "any", "kurt", "skew"}:
             return result
         if name == "var":
             if keepdims:
                 return PintArray(result, f"pint[({self.units})**2]")
             return self._Q(result, self.units**2)
-        if keepdims:
-            return PintArray(result, self.dtype)
         return self._Q(result, self.units)
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwds):
