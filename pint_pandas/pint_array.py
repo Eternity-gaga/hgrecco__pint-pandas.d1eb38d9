@@ -263,7 +263,7 @@ def convert_np_inputs(inputs):
         }
 
 
-class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
+class PintArray(ExtensionScalarOpsMixin):
     """Implements a class to describe an array of physical quantities:
     the product of an array of numerical values and a unit of measurement.
 
