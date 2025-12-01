@@ -1029,25 +1029,54 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             return PintArray(result, self.dtype)
         return self._Q(result, self.units)
 
-    def _accumulate(self, name: str, *, skipna: bool = True, **kwds):
-        if name == "cumprod":
-            raise TypeError("cumprod not supported for pint arrays")
-        functions: Dict[
-            str, Callable[[np._typing._SupportsArray[np.dtype[Any]]], Any]
-        ] = {
-            "cummin": np.minimum.accumulate,
-            "cummax": np.maximum.accumulate,
-            "cumsum": np.cumsum,
+    def _accumulate(self, name: str, *, skipna: bool=True, **kwds):
+        """Perform cumulative operation on the array.
+    
+        Parameters
+        ----------
+        name : str
+            The name of the accumulation operation to perform.
+            Supported operations are: 'cumsum', 'cumprod', 'cummin', 'cummax'.
+        skipna : bool, default True
+            Whether to skip NaN values in the accumulation.
+        **kwds
+            Additional keyword arguments passed to the accumulation function.
+        
+        Returns
+        -------
+        PintArray
+            A new PintArray with the accumulated values.
+        
+        Raises
+        ------
+        TypeError
+            If the operation is not supported.
+        """
+        functions = {
+            'cumsum': np.cumsum,
+            'cumprod': np.cumprod,
+            'cummin': np.minimum.accumulate,
+            'cummax': np.maximum.accumulate,
         }
-
-        if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._accumulate(name, **kwds)  # type: ignore
-            except NotImplementedError:
-                result = functions[name](self.numpy_data, **kwds)
-
-        return self._from_sequence(result, self.units)
+    
+        if name not in functions:
+            raise TypeError(f"cannot perform {name} with type {self.dtype}")
+    
+        data = self.numpy_data
+        if skipna:
+            mask = pd.isna(data)
+            if name in ('cummin', 'cummax'):
+                # For min/max, we need to handle NaN propagation differently
+                result = functions[name](np.where(mask, np.inf if name == 'cummin' else -np.inf, data))
+                result[mask] = np.nan
+            else:
+                # For sum/prod, we can just replace NaN with neutral element
+                neutral = 0 if name == 'cumsum' else 1
+                result = functions[name](np.where(mask, neutral, data))
+        else:
+            result = functions[name](data)
+    
+        return PintArray(result, dtype=self.dtype)
 
 
 PintArray._add_arithmetic_ops()
