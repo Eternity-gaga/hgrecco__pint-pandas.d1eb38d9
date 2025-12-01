@@ -73,11 +73,6 @@ class PintType(ExtensionDtype):
 
         if not isinstance(units, _Unit):
             units = cls._parse_dtype_strict(units)
-            # ureg.unit returns a quantity with a magnitude of 1
-            # eg 1 mm. Initialising a quantity and taking its unit
-            # TODO: Seperate units from quantities in pint
-            # to simplify this bit
-            units = cls.ureg.Quantity(1, units).units
 
         try:
             # TODO: fix when Pint implements Callable typing
@@ -85,7 +80,6 @@ class PintType(ExtensionDtype):
             return cls._cache["{:P}".format(units)]  # type: ignore
         except KeyError:
             u = object.__new__(cls)
-            u.units = units
             cls._cache["{:P}".format(units)] = u  # type: ignore
             return u
 
