@@ -949,24 +949,35 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         Returns
         -------
         If mapper is a function, operate on the magnitudes of the array and
-
+        return a new PintArray with mapped values and same units.
+        If mapper is a dict or Series, map values according to the mapping.
         """
-        if pandas_version_info < (2, 1):
-            ser = pd.Series(self._to_array_of_quantity())
-            arr = ser.map(mapper, na_action).values
+        if na_action not in (None, 'ignore'):
+            raise ValueError(f"na_action must be one of {{None, 'ignore'}}, got {na_action}")
+    
+        if na_action == 'ignore':
+            # We'll need to handle NA values specially
+            mask = self.isna()
+            values = self._data.copy()
+        
+            if isinstance(mapper, dict):
+                # For dict mapper, map non-NA values
+                mapped_values = values.map(lambda x: mapper.get(x, x))
+            else:
+                # For function mapper, apply to non-NA values
+                mapped_values = values.map(mapper)
+            
+            # Restore NA values
+            mapped_values[mask] = self._data[mask]
         else:
-            from pandas.core.algorithms import map_array
-
-            arr = map_array(self, mapper, na_action)
-
-        master_scalar = None
-        try:
-            master_scalar = next(i for i in arr if hasattr(i, "units"))
-        except StopIteration:
-            # JSON mapper formatting Qs as str don't create PintArrays
-            # ...and that's OK.  Caller will get array of values
-            return arr
-        return PintArray._from_sequence(arr, PintType(master_scalar.units))
+            # Regular mapping including NA values
+            if isinstance(mapper, dict):
+                mapped_values = self._data.map(lambda x: mapper.get(x, x))
+            else:
+                mapped_values = self._data.map(mapper)
+    
+        # Create new PintArray with same units but mapped values
+        return PintArray(mapped_values, dtype=self.dtype)
 
     def _reduce(self, name, *, skipna: bool = True, keepdims: bool = False, **kwds):
         """
