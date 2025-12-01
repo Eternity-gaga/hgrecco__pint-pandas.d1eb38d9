@@ -323,10 +323,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         ret.pop("_Q")
         return ret
 
-    def __setstate__(self, dct):
-        self.__dict__.update(dct)
-        self._Q = self.dtype.ureg.Quantity
-
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
         out = kwargs.get("out", ())
         for x in inputs + out:
@@ -379,16 +375,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         # type: () -> ExtensionDtype
         """An instance of 'ExtensionDtype'."""
         return self._dtype
-
-    def __len__(self):
-        # type: () -> int
-        """Length of this array
-
-        Returns
-        -------
-        length : int
-        """
-        return len(self._data)
 
     def __getitem__(self, item):
         # type (Any) -> Any
@@ -650,20 +636,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             ]
         return cls(scalars, dtype=dtype, copy=copy)
 
-    @classmethod
-    def _from_sequence_of_strings(cls, scalars, dtype=None, copy=False):
-        if not dtype:
-            dtype = PintType.construct_from_quantity_string(scalars[0])
-        return cls._from_sequence([dtype.ureg.Quantity(x) for x in scalars])
-
-    @classmethod
-    def _from_factorized(cls, values, original):
-        from pandas.api.types import infer_dtype
-
-        if infer_dtype(values) != "object":
-            values = pd.array(values, copy=False)
-        return cls(values, dtype=original.dtype)
-
     def _values_for_factorize(self):
         # factorize can now handle differentiating various types of null values.
         # These can only occur when the array has object dtype.
@@ -772,97 +744,12 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return np.array(self)
 
     @classmethod
-    def _create_method(cls, op, coerce_to_dtype=True):
-        """
-        A class method that returns a method that will correspond to an
-        operator for an ExtensionArray subclass, by dispatching to the
-        relevant operator defined on the individual elements of the
-        ExtensionArray.
-        Parameters
-        ----------
-        op : function
-            An operator that takes arguments op(a, b)
-        coerce_to_dtype :  bool
-            boolean indicating whether to attempt to convert
-            the result to the underlying ExtensionArray dtype
-            (default True)
-        Returns
-        -------
-        A method that can be bound to a method of a class
-        Example
-        -------
-        Given an ExtensionArray subclass called MyExtensionArray, use
-        >>> __add__ = cls._create_method(operator.add)
-        in the class definition of MyExtensionArray to create the operator
-        for addition, that will be based on the operator implementation
-        of the underlying elements of the ExtensionArray
-        """
-
-        def _binop(self, other):
-            def validate_length(obj1, obj2):
-                # validates length
-                # CHANGED: do not convert to listlike (why should we? pint.Quantity is perfecty able to handle that...)
-                try:
-                    if len(obj1) != len(obj2):
-                        raise ValueError("Lengths must match")
-                except TypeError:
-                    pass
-
-            def convert_values(param):
-                # convert to a quantity or listlike
-                if isinstance(param, cls):
-                    return param.quantity
-                elif isinstance(param, (_Quantity, _Unit)):
-                    return param
-                elif (
-                    is_list_like(param)
-                    and len(param) > 0
-                    and isinstance(param[0], _Quantity)
-                ):
-                    units = param[0].units
-                    return type(param[0])([p.m_as(units) for p in param], units)
-                else:
-                    return param
-
-            if isinstance(other, (Series, DataFrame, Index)):
-                return NotImplemented
-            lvalues = self.quantity
-            validate_length(lvalues, other)
-            rvalues = convert_values(other)
-            # If the operator is not defined for the underlying objects,
-            # a TypeError should be raised
-            res = op(lvalues, rvalues)
-
-            if op.__name__ == "divmod":
-                return (
-                    cls.from_1darray_quantity(res[0]),
-                    cls.from_1darray_quantity(res[1]),
-                )
-
-            if coerce_to_dtype:
-                try:
-                    res = cls.from_1darray_quantity(res)
-                except TypeError:
-                    pass
-
-            return res
-
-        op_name = f"__{op}__"
-        return set_function_name(_binop, op_name, cls)
-
-    @classmethod
     def _create_arithmetic_method(cls, op):
         return cls._create_method(op)
 
     @classmethod
     def _create_comparison_method(cls, op):
         return cls._create_method(op, coerce_to_dtype=False)
-
-    @classmethod
-    def from_1darray_quantity(cls, quantity):
-        if not is_list_like(quantity.magnitude):
-            raise TypeError("quantity's magnitude is not list like")
-        return cls(quantity.magnitude, quantity.units)
 
     def __array__(self, dtype=None, copy=False):
         if dtype is None or is_object_dtype(dtype):
@@ -932,41 +819,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         elif is_list_like(value) and len(value) > 0 and isinstance(value[0], _Quantity):
             value = [item.to(self.units).magnitude for item in value]
         return arr.searchsorted(value, side=side, sorter=sorter)
-
-    def map(self, mapper, na_action=None):
-        """
-        Map values using an input mapping or function.
-
-        Parameters
-        ----------
-        mapper : function, dict, or Series
-            Mapping correspondence.
-        na_action : {None, 'ignore'}, default None
-            If 'ignore', propagate NA values, without passing them to the
-            mapping correspondence. If 'ignore' is not supported, a
-            ``NotImplementedError`` should be raised.
-
-        Returns
-        -------
-        If mapper is a function, operate on the magnitudes of the array and
-
-        """
-        if pandas_version_info < (2, 1):
-            ser = pd.Series(self._to_array_of_quantity())
-            arr = ser.map(mapper, na_action).values
-        else:
-            from pandas.core.algorithms import map_array
-
-            arr = map_array(self, mapper, na_action)
-
-        master_scalar = None
-        try:
-            master_scalar = next(i for i in arr if hasattr(i, "units"))
-        except StopIteration:
-            # JSON mapper formatting Qs as str don't create PintArrays
-            # ...and that's OK.  Caller will get array of values
-            return arr
-        return PintArray._from_sequence(arr, PintType(master_scalar.units))
 
     def _reduce(self, name, *, skipna: bool = True, keepdims: bool = False, **kwds):
         """
