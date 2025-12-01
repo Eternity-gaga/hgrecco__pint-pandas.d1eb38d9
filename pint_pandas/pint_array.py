@@ -67,18 +67,6 @@ class PintType(ExtensionDtype):
         if isinstance(units, PintType):
             return units
 
-        elif units is None:
-            # empty constructor for pickle compat
-            return object.__new__(cls)
-
-        if not isinstance(units, _Unit):
-            units = cls._parse_dtype_strict(units)
-            # ureg.unit returns a quantity with a magnitude of 1
-            # eg 1 mm. Initialising a quantity and taking its unit
-            # TODO: Seperate units from quantities in pint
-            # to simplify this bit
-            units = cls.ureg.Quantity(1, units).units
-
         try:
             # TODO: fix when Pint implements Callable typing
             # TODO: wrap string into PintFormatStr class
