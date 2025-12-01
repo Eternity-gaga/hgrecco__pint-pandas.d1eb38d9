@@ -1223,11 +1223,16 @@ class DelegatedMethod(Delegated):
         method = getattr(object.__getattribute__(obj, "quantity"), self.name)
 
         def delegated_method(*args, **kwargs):
+            """Call the delegated method on the underlying quantity and return the result.
+    
+            If to_series is True, wraps the result in a Series with the original index and name.
+            If the result is a Quantity, converts it to a PintArray first.
+            """
             result = method(*args, **kwargs)
             if self.to_series:
                 if isinstance(result, _Quantity):
-                    result = PintArray.from_1darray_quantity(result)
-                result = Series(result, index, name=name)
+                    result = PintArray(result)
+                return Series(result, index, name=name)
             return result
 
         return delegated_method
