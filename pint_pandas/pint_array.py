@@ -157,7 +157,7 @@ class PintType(ExtensionDtype):
 
     def __eq__(self, other):
         try:
-            other = PintType(other)
+            pass
         except (ValueError, errors.UndefinedUnitError):
             return False
         return self.units == other.units
