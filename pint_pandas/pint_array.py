@@ -601,13 +601,22 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return PintArray(result, dtype=self.dtype)
 
     def copy(self, deep=False):
-        data = self._data
-        if deep:
-            data = copy.deepcopy(data)
-        else:
-            data = data.copy()
+        """Return a copy of the array.
 
-        return type(self)(data, dtype=self.dtype)
+        Parameters
+        ----------
+        deep : bool, default False
+            If True, make a deep copy of the underlying data.
+            If False, make a shallow copy.
+
+        Returns
+        -------
+        PintArray
+            New array with copied data.
+        """
+        return PintArray(self._data.copy() if deep else self._data, 
+                        dtype=self._dtype, 
+                        copy=deep)
 
     @classmethod
     def _concat_same_type(cls, to_concat):
