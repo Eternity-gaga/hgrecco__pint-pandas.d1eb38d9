@@ -763,13 +763,12 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @property
     def _ndarray_values(self):
-        # type: () -> np.ndarray
         """Internal pandas method for lossy conversion to a NumPy ndarray.
         This method is not part of the pandas interface.
         The expectation is that this is cheap to compute, and is primarily
         used for interacting with our indexers.
         """
-        return np.array(self)
+        return self.numpy_data
 
     @classmethod
     def _create_method(cls, op, coerce_to_dtype=True):
