@@ -740,12 +740,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
     def numpy_data(self):
         data = self.data
         if data.dtype in dtypeunmap:
-            try:
-                data = data.astype(dtypeunmap[data.dtype])
-            except Exception:
-                # We might get here for integer arrays with <NA> values
-                # In that case, the returned quantity will have dtype=O, which is less useful.
-                pass
+            pass
         if hasattr(data, "to_numpy"):
             data = data.to_numpy()
         return data
