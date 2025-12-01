@@ -658,10 +658,20 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
 
     @classmethod
     def _from_factorized(cls, values, original):
-        from pandas.api.types import infer_dtype
+        """Reconstruct a PintArray after factorization.
 
-        if infer_dtype(values) != "object":
-            values = pd.array(values, copy=False)
+        Parameters
+        ----------
+        values : ndarray
+            The factorized values to reconstruct from.
+        original : PintArray
+            The original array before factorization.
+
+        Returns
+        -------
+        PintArray
+            The reconstructed array with the same units as original.
+        """
         return cls(values, dtype=original.dtype)
 
     def _values_for_factorize(self):
