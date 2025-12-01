@@ -288,34 +288,39 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
     _HANDLED_TYPES = (np.ndarray, numbers.Number, _Quantity)
 
     def __init__(self, values, dtype=None, copy=False):
-        if dtype is None:
-            if isinstance(values, _Quantity):
-                dtype = values.units
-            elif isinstance(values, PintArray):
-                dtype = values._dtype
-        if dtype is None:
-            raise NotImplementedError
-
-        if not isinstance(dtype, PintType):
-            dtype = PintType(dtype)
-        self._dtype = dtype
-
+        """TODO: Implement this function"""
         if isinstance(values, _Quantity):
-            values = values.to(dtype.units).magnitude
-        elif isinstance(values, PintArray):
-            values = values._data
-        if isinstance(values, np.ndarray):
-            dtype = values.dtype
-            if dtype in ddtypemap:
-                dtype = ddtypemap[dtype]
-            values = pd.array(values, copy=copy, dtype=dtype)
-            copy = False
-        elif not isinstance(values, pd.core.arrays.numeric.NumericArray):
-            values = pd.array(values, copy=copy)
-        if copy:
-            values = values.copy()
-        self._data = values
-        self._Q = self.dtype.ureg.Quantity
+            # If values is already a Quantity, extract magnitude and units
+            if dtype is None:
+                dtype = PintType(values.units)
+            elif isinstance(dtype, (str, _Unit)):
+                dtype = PintType(dtype)
+            elif not isinstance(dtype, PintType):
+                raise ValueError("dtype must be PintType, str or Unit when values is Quantity")
+            
+            # Convert to target units if needed
+            if dtype.units != values.units:
+                values = values.to(dtype.units)
+            
+            magnitude = values.magnitude
+            if copy:
+                magnitude = magnitude.copy()
+        else:
+            # For non-Quantity values, we need dtype to specify units
+            if dtype is None:
+                raise ValueError("dtype must be specified when values is not a Quantity")
+            
+            if isinstance(dtype, (str, _Unit)):
+                dtype = PintType(dtype)
+            elif not isinstance(dtype, PintType):
+                raise ValueError("dtype must be PintType, str or Unit")
+            
+            magnitude = np.array(values, copy=copy)
+    
+        # Store the magnitude data and dtype
+        self._data = pd.array(magnitude, copy=False)
+        self._dtype = dtype
+        self._Q = dtype.ureg.Quantity
 
     def __getstate__(self):
         # we need to discard the cached _Q, which is not pickleable
