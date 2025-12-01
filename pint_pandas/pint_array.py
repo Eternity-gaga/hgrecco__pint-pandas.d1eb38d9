@@ -968,7 +968,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
             return arr
         return PintArray._from_sequence(arr, PintType(master_scalar.units))
 
-    def _reduce(self, name, *, skipna: bool = True, keepdims: bool = False, **kwds):
+    def _reduce(self, name, *, skipna: bool=True, keepdims: bool=False, **kwds):
         """
         Return a scalar result of performing the reduction operation.
 
@@ -992,42 +992,36 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         ------
         TypeError : subclass does not define reductions
         """
+        if name in ["any", "all"]:
+            raise TypeError(f"cannot perform {name} with {self.dtype}")
 
-        functions = {
-            "any": nanops.nanany,
-            "all": nanops.nanall,
-            "min": nanops.nanmin,
-            "max": nanops.nanmax,
-            "sum": nanops.nansum,
-            "mean": nanops.nanmean,
-            "median": nanops.nanmedian,
-            "std": nanops.nanstd,
-            "var": nanops.nanvar,
-            "sem": nanops.nansem,
-            "kurt": nanops.nankurt,
-            "skew": nanops.nanskew,
-        }
-        if name not in functions:
-            raise TypeError(f"cannot perform {name} with type {self.dtype}")
+        # Get the numpy reduction function
+        func = getattr(nanops, f"nan{name}")
 
-        if isinstance(self._data, ExtensionArray):
-            try:
-                # TODO: https://github.com/pandas-dev/pandas-stubs/issues/850
-                result = self._data._reduce(  # type: ignore
-                    name, skipna=skipna, keepdims=keepdims, **kwds
-                )
-            except NotImplementedError:
-                result = cast(_Quantity, functions[name](self.numpy_data, **kwds))
+        # Handle the data and units
+        data = self._data
+        units = self._dtype.units
 
-        if name in {"all", "any", "kurt", "skew"}:
+        if skipna:
+            mask = self.isna()
+            if mask.all():
+                return self.dtype.na_value
+            data = data[~mask]
+
+        # Convert to numpy array if needed
+        if hasattr(data, "to_numpy"):
+            data = data.to_numpy()
+
+        # Perform the reduction
+        result = func(data, **kwds)
+
+        # Return as quantity with proper units
+        if name in ["sum", "prod", "mean", "median", "std", "var", "sem", "kurt", "skew"]:
+            return self._Q(result, units)
+        elif name in ["min", "max"]:
+            return self._Q(result, units)
+        else:
             return result
-        if name == "var":
-            if keepdims:
-                return PintArray(result, f"pint[({self.units})**2]")
-            return self._Q(result, self.units**2)
-        if keepdims:
-            return PintArray(result, self.dtype)
-        return self._Q(result, self.units)
 
     def _accumulate(self, name: str, *, skipna: bool = True, **kwds):
         if name == "cumprod":
