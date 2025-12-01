@@ -506,25 +506,22 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         array : ndarray
             NumPy ndarray with 'dtype' for its dtype.
         """
-        if isinstance(dtype, str) and (
-            dtype.startswith("Pint[") or dtype.startswith("pint[")
-        ):
-            dtype = PintType(dtype)
         if isinstance(dtype, PintType):
-            if dtype == self._dtype and not copy:
-                return self
-            else:
-                return PintArray(self.quantity.to(dtype.units).magnitude, dtype)
-        # do *not* delegate to __array__ -> is required to return a numpy array,
-        # but somebody may be requesting another pandas array
-        # examples are e.g. PyArrow arrays as requested by "string[pyarrow]"
+            if dtype == self.dtype:
+                if not copy:
+                    return self._data
+                return self._data.copy()
+            # Convert to different units
+            return PintArray(self.quantity.to(dtype.units), dtype=dtype)._data
+    
+        if isinstance(dtype, str) and PintType.is_dtype(dtype):
+            return self.astype(PintType(dtype), copy=copy)
+    
         if is_object_dtype(dtype):
             return self._to_array_of_quantity(copy=copy)
-        if is_string_dtype(dtype):
-            return pd.array([str(x) for x in self.quantity], dtype=dtype)
-        if isinstance(self._data, ExtensionArray):
-            return self._data.astype(dtype, copy=copy)
-        return pd.array(self.quantity.m, dtype, copy)
+    
+        # For non-Pint dtypes, return just the magnitudes
+        return self._data.astype(dtype, copy=copy)
 
     @property
     def units(self):
