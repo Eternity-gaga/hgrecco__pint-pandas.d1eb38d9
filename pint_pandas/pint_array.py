@@ -412,28 +412,30 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         return self.__class__(self._data[item], self.dtype)
 
     def __setitem__(self, key, value):
-        # need to not use `not value` on numpy arrays
-        if isinstance(value, (list, tuple)) and (not value):
-            # doing nothing here seems to be ok
-            return
+        """Set one or more values inplace.
 
-        if isinstance(value, _Quantity):
-            value = value.to(self.units).magnitude
-        elif is_list_like(value) and len(value) > 0:
-            if isinstance(value[0], _Quantity):
-                value = [item.to(self.units).magnitude for item in value]
-            if len(value) == 1:
-                value = value[0]
+        Parameters
+        ----------
+        key : int, ndarray, or slice
+            When called from, e.g. ``Series.__setitem__``, ``key`` will be
+            one of
 
+            * scalar int
+            * ndarray of integers.
+            * boolean ndarray
+            * slice object
+
+        value : ExtensionDtype.type, Sequence[ExtensionDtype.type], or object
+            value or values to be set of ``key``.
+        """
         key = check_array_indexer(self, key)
-        # Filter out invalid values for our array type(s)
-        try:
-            self._data[key] = value
-        except IndexError as e:
-            msg = "Mask is wrong length. {}".format(e)
-            raise IndexError(msg)
-        except TypeError as e:
-            raise ValueError(e)
+    
+        if isinstance(value, _Quantity):
+            value = value.to(self._dtype.units).magnitude
+        elif isinstance(value, PintArray):
+            value = value.quantity.to(self._dtype.units).magnitude
+    
+        self._data[key] = value
 
     def _formatter(self, boxed=False):
         """Formatting function for scalar values.
