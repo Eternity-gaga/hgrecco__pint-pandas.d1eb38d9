@@ -719,10 +719,8 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         -------
         uniques : PintArray
         """
-        from pandas import unique
-
-        data = self._data
-        return self._from_sequence(unique(data), dtype=self.dtype)
+        unique_values = self._data.unique()
+        return PintArray(unique_values, dtype=self._dtype)
 
     def __contains__(self, item) -> Union[bool, np.bool_]:
         if not isinstance(item, _Quantity):
