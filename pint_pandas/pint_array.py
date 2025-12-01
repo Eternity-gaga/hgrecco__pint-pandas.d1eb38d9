@@ -584,8 +584,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         from pandas.api.types import is_scalar
 
         data = self._data
-        if allow_fill and fill_value is None:
-            fill_value = self.dtype.na_value
         if isinstance(fill_value, _Quantity):
             fill_value = fill_value.to(self.units).magnitude
             if not is_scalar(fill_value) and not fill_value.ndim:
