@@ -881,7 +881,7 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         with warnings.catch_warnings(record=True):
             return np.array(qtys, dtype="object")
 
-    def searchsorted(self, value, side="left", sorter=None):
+    def searchsorted(self, value, side='left', sorter=None):
         """
         Find indices where elements should be inserted to maintain order.
 
@@ -921,17 +921,17 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         --------
         numpy.searchsorted : Similar method from NumPy.
         """
-        # Note: the base tests provided by pandas only test the basics.
-        # We do not test
-        # 1. Values outside the range of the `data_for_sorting` fixture
-        # 2. Values between the values in the `data_for_sorting` fixture
-        # 3. Missing values.
-        arr = self._data
         if isinstance(value, _Quantity):
             value = value.to(self.units).magnitude
-        elif is_list_like(value) and len(value) > 0 and isinstance(value[0], _Quantity):
-            value = [item.to(self.units).magnitude for item in value]
-        return arr.searchsorted(value, side=side, sorter=sorter)
+        elif isinstance(value, PintArray):
+            value = value.quantity.to(self.units).magnitude
+    
+        if sorter is not None:
+            sorted_data = self._data.take(sorter)
+        else:
+            sorted_data = self._data
+        
+        return np.searchsorted(sorted_data, value, side=side)
 
     def map(self, mapper, na_action=None):
         """
