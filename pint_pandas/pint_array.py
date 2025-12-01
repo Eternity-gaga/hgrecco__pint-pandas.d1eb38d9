@@ -1147,10 +1147,7 @@ class PintDataFrameAccessor(object):
         for col in df.columns:
             s = df[col]
             if s.dtype == "object":
-                try:
-                    df_new[col] = s.pint.convert_object_dtype()
-                except AttributeError:
-                    df_new[col] = s
+                pass
             else:
                 df_new[col] = s
         return df_new
