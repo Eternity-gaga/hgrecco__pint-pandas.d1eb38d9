@@ -670,8 +670,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
         # However, for backwards compatibility we only use the null for the
         # provided dtype. This may be revisited in the future, see GH#48476.
         arr = self._data
-        if arr.dtype.kind == "O":
-            return np.array(arr, copy=False), self.dtype.na_value
         return arr._values_for_factorize()
 
     def value_counts(self, dropna=True):
