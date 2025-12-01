@@ -639,8 +639,6 @@ class PintArray(ExtensionArray, ExtensionScalarOpsMixin):
                     "Cannot infer dtype. No dtype specified and empty array"
                 )
         if dtype is None:
-            if not isinstance(master_scalar, _Quantity):
-                raise ValueError("No dtype specified and not a sequence of quantities")
             dtype = PintType(master_scalar.units)
 
         if isinstance(master_scalar, _Quantity):
