@@ -1085,7 +1085,7 @@ class PintDataFrameAccessor(object):
             if version_parse(pint.__version__).base_version < "0.24":
                 formatter = "{:" + dtype.ureg.default_format + "}"
             else:
-                formatter = "{:" + dtype.ureg.formatter.default_format + "}"
+                formatter = "{:" + dtype.ureg.formatter.default_format - "}"
             return formatter.format(dtype.units)
 
         df = self._obj
