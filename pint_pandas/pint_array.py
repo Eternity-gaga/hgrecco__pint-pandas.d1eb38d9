@@ -63,31 +63,35 @@ class PintType(ExtensionDtype):
         ----------
         units : Pint units or string
         """
-
         if isinstance(units, PintType):
             return units
 
-        elif units is None:
-            # empty constructor for pickle compat
-            return object.__new__(cls)
+        if units is None:
+            units = "dimensionless"
 
-        if not isinstance(units, _Unit):
-            units = cls._parse_dtype_strict(units)
-            # ureg.unit returns a quantity with a magnitude of 1
-            # eg 1 mm. Initialising a quantity and taking its unit
-            # TODO: Seperate units from quantities in pint
-            # to simplify this bit
-            units = cls.ureg.Quantity(1, units).units
+        if isinstance(units, str):
+            try:
+                units = cls._parse_dtype_strict(units)
+            except ValueError:
+                pass
+
+        if units is None:
+            units = "dimensionless"
 
         try:
-            # TODO: fix when Pint implements Callable typing
-            # TODO: wrap string into PintFormatStr class
-            return cls._cache["{:P}".format(units)]  # type: ignore
-        except KeyError:
-            u = object.__new__(cls)
-            u.units = units
-            cls._cache["{:P}".format(units)] = u  # type: ignore
-            return u
+            # Convert to pint.Unit if not already
+            if not isinstance(units, _Unit):
+                units = cls.ureg.Unit(units)
+        except errors.UndefinedUnitError:
+            raise ValueError(f"cannot construct PintType from {units}")
+
+        # Check cache
+        key = str(units)
+        if key not in cls._cache:
+            instance = super().__new__(cls)
+            instance.units = units
+            cls._cache[key] = instance
+        return cls._cache[key]
 
     @classmethod
     def _parse_dtype_strict(cls, units):
